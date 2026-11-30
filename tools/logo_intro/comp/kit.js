@@ -53,6 +53,51 @@ const KIT = (() => {
     }
     return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
+  const SMOOTH = {};
+  let SPAN = 0;
+  function smoothPath(name, sigma) {
+    if (!SPAN) SPAN = boxOf(Object.keys(P)).w;
+    const sg = sigma || SPAN / 1000;
+    const key = name + '@' + sg;
+    if (SMOOTH[key]) return SMOOTH[key];
+    const path = new Path2D();
+    for (const flat of P[name].polys) {
+      const pts = [];
+      for (let i = 0; i + 1 < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]);
+      const n = pts.length;
+      if (n < 3) continue;
+      const cum = [0];
+      for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+      const total = cum[n];
+      const m = Math.max(8, Math.floor(total / (sg / 3)));
+      const step = total / m;
+      const rs = [];
+      let j = 0;
+      for (let k = 0; k < m; k++) {
+        const at = step * k;
+        while (j < n - 1 && cum[j + 1] < at) j++;
+        const a = pts[j], b = pts[(j + 1) % n];
+        const u = (at - cum[j]) / ((cum[j + 1] - cum[j]) || 1);
+        rs.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+      }
+      const r = Math.min(Math.floor((m - 1) / 2), Math.ceil(3 * sg / step));
+      const w = [];
+      let ws = 0;
+      for (let q = -r; q <= r; q++) { const v = Math.exp(-0.5 * Math.pow(q * step / sg, 2)); w.push(v); ws += v; }
+      for (let k = 0; k < m; k++) {
+        let x = 0, y = 0;
+        for (let q = -r; q <= r; q++) { const pt = rs[((k + q) % m + m) % m]; const v = w[q + r] / ws; x += pt[0] * v; y += pt[1] * v; }
+        if (k === 0) path.moveTo(x, y); else path.lineTo(x, y);
+      }
+      path.closePath();
+    }
+    SMOOTH[key] = path;
+    return path;
+  }
+  function fillSmooth(name, color, sigma) {
+    ctx.fillStyle = color;
+    ctx.fill(smoothPath(name, sigma), P[name].rule || 'evenodd');
+  }
   function fitScale(names, wShare, hShare) {
     const b = boxOf(names);
     return Math.min(W * wShare / b.w, H * (hShare || wShare) / b.h);
@@ -97,5 +142,5 @@ const KIT = (() => {
     });
   }
 
-  return { Q, W, H, V, cv, ctx, clamp, lerp, seg, ease, lg, land, P, PATH, camMat, applyMat, fillPart, bg, boxOf, fitScale, start };
+  return { Q, W, H, V, cv, ctx, clamp, lerp, seg, ease, lg, land, P, PATH, camMat, applyMat, fillPart, fillSmooth, smoothPath, bg, boxOf, fitScale, start };
 })();

@@ -314,6 +314,20 @@ def vector_items(path, page_no, tol_ratio):
     return items, view, notes + [f"skipped {s}" for s in skipped]
 
 
+def own_color(rgb, lab, c):
+    import cv2
+
+    x, y, w, h = cv2.boundingRect(c)
+    m = np.zeros((h, w), np.uint8)
+    cv2.drawContours(m, [c - [x, y]], -1, 255, -1)
+    sub, part = rgb[y:y + h, x:x + w], lab[y:y + h, x:x + w]
+    inner = cv2.erode(m, np.ones((5, 5), np.uint8)) > 0
+    for sel in (inner & part, (m > 0) & part):
+        if sel.sum() >= 20:
+            return "#%02X%02X%02X" % tuple(int(v) for v in np.median(sub[sel], axis=0))
+    return None
+
+
 def raster_items(path, max_colors, min_share):
     import cv2
     from PIL import Image
@@ -347,6 +361,7 @@ def raster_items(path, max_colors, min_share):
         if hier is None:
             continue
         hier = hier[0]
+        lab = labels == k
         fill = "#%02X%02X%02X" % tuple(int(v) for v in centers[k])
         for i, c in enumerate(cnts):
             if hier[i][3] != -1 or cv2.contourArea(c) < 40:
@@ -357,7 +372,8 @@ def raster_items(path, max_colors, min_share):
                 if cv2.contourArea(cnts[j]) >= 20:
                     polys.append(cv2.approxPolyDP(cnts[j], 0.6, True).reshape(-1, 2).tolist())
                 j = hier[j][0]
-            items.append({"kind": "raster", "fill": fill, "rule": "evenodd", "polys": [[(float(x), float(y)) for x, y in p] for p in polys]})
+            items.append({"kind": "raster", "fill": own_color(rgb, lab, c) or fill, "rule": "evenodd",
+                          "polys": [[(float(x), float(y)) for x, y in p] for p in polys]})
     return items, [0.0, 0.0, float(w), float(h)], notes
 
 
@@ -582,7 +598,8 @@ def cmd_group(a):
         span = max(abs(v) for q in polys for xy in q for v in xy) or 1
         dec = decimals_for(span)
         result[name] = {"polys": [[round(c, dec) for xy in q for c in xy] for q in polys], "bbox": [round(v, dec) for v in bbox_of(polys)],
-                        "rule": rule, "fill": fills[0], "items": [it["id"] for it in picked]}
+                        "rule": rule, "fill": max(picked, key=lambda it: (it["bbox"][2] - it["bbox"][0]) * (it["bbox"][3] - it["bbox"][1]))["fill"],
+                        "items": [it["id"] for it in picked]}
         if len(fills) > 1:
             result[name]["fills"] = fills
         entries.append((name, {"polys": polys, "bbox": bbox_of(polys), "rule": rule}, PALETTE[n % len(PALETTE)]))

@@ -43,6 +43,7 @@ python -X utf8 -I $L/logo_parts.py extract 작업/parts 로고.svg 글자.svg --
 ```
 
 - 받는 파일: `.svg .ai .pdf`(벡터), `.png .jpg .jpeg .webp`(그림 → 색을 나눠 윤곽을 딴다, `--colors 6`).
+- 그림 로고: 조각 색은 원본 그림에서 그 조각 안쪽 픽셀의 가운데값으로 잡는다. 비슷한 색(분홍과 빨강, 노랑과 주황)이 한 색으로 합쳐지면 `--colors` 를 늘린다(무지개처럼 비슷한 색이 7가지 넘게 섞인 로고 = 12). 글자 테두리를 따라 생긴 2px 짜리 옅은 조각은 안티에일리어싱이라 묶을 때 빼고, 부품은 색 대신 번호로 고른다. `verify` 를 통과해도 색이 맞는지는 부품마다 따로 본다(그림 로고에서 보라가 회색 쪽으로 틀어진 채 통과한 적이 있다). 작은 그림(폭 1000px 미만)에서 딴 윤곽은 짧은 직선 마디라, 부품 하나를 화면 가득 당기면 모서리가 보인다 → 그 장면만 `fillSmooth`, 끝 로고는 `fillPart` 그대로.
 - svg 의 CSS class 색, `var(--x, 기본색)`, 크기 없는 svg(100%), 글자(text)는 알아서 풀어 읽는다. 선(stroke)은 두께대로 면으로 바꾼다.
 - 경고가 나오면 그대로 보고 판단한다: `embedded bitmap ignored`(svg 안 그림은 버림), `gradient fill flattened`(그라디언트를 한 색으로), `semi-transparent pieces`(반투명 조각, 화면에는 불투명으로 칠함).
 - 한 덩어리 path 로 합쳐진 로고는 `--split` 으로 섬마다 나눈다.
@@ -89,7 +90,7 @@ python -X utf8 -I $L/intro.py serve 작업/comp --port 8305       # 다른 창�
 
 - 보기: `http://127.0.0.1:8305/index.html`(가로 16:9) · `?w=1080&h=1920`(세로 9:16) · `&play=1` 재생 · `&t=3.2` 그 시각 · `&debug=1` 시각 표시 · `&parts=다른.json` 다른 부품 파일.
 - `brand.js` 하나에 브랜드 몫을 쓴다. 마지막 줄은 `KIT.start({ dur, setup, draw })`. `draw(t)` 는 **t 초의 한 장을 처음부터 다시 그린다**(앞 장면 상태를 들고 다니지 않는다 → 어느 시각이든 바로 그려져야 프레임 단위로 굽힌다).
-- `KIT` 이 주는 것: `W H V`(화면 크기, 세로면 V), `ctx`, `P[이름].bbox/.polys`, `fillPart(이름, 색)`, `bg(색)`, `boxOf(이름들)`, `fitScale(이름들, 폭비, 높이비)`, `camMat(배율, 회전, 초점x, 초점y, 화면x, 화면y)` + `applyMat(m)`, `seg(t, 시작, 끝, 곡선)`, `land(t, 시작, 길이)`(지수 감속 착지), `lg(a, b, x)`(배율 보간), `ease.oC oQ oQn iC iQ ioC ioQ oExpo iExpo`.
+- `KIT` 이 주는 것: `W H V`(화면 크기, 세로면 V), `ctx`, `P[이름].bbox/.polys`, `fillPart(이름, 색)`, `fillSmooth(이름, 색, 굵기)`(윤곽을 매끈하게 다듬어 칠함 — 그림 로고 부품을 화면 가득 당겨 찍을 때. 굵기 기본 = 로고 폭의 1/1000, 넓이 차이 0.1% 이하), `bg(색)`, `boxOf(이름들)`, `fitScale(이름들, 폭비, 높이비)`, `camMat(배율, 회전, 초점x, 초점y, 화면x, 화면y)` + `applyMat(m)`, `seg(t, 시작, 끝, 곡선)`, `land(t, 시작, 길이)`(지수 감속 착지), `lg(a, b, x)`(배율 보간), `ease.oC oQ oQn iC iQ ioC ioQ oExpo iExpo`.
 - `--example maekjeok` 을 붙이면 맥적 본보기가 복사된다. **맥적 장면을 틀로 베끼지 않는다.** 로고마다 구조가 달라서 조작도 달라야 한다(GRAMMAR.md 9조). 빈 틀도 그대로 내보내지 않는다.
 - 짜는 순서: ① 이 로고에만 있는 구조 하나를 고른다(획, 윤곽선, 모듈, 반복 단위, 위아래 관계 같은 것) ② 그 구조로 하는 조작 하나 + 보조 하나~둘 ③ 큰 박자 1.5~3초로 구간을 나눈다 ④ 끝 1.5초는 완성 로고가 완전히 멈춘다 ⑤ 가로와 세로를 따로 맞춘다(`V`).
 

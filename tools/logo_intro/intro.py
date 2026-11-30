@@ -345,17 +345,21 @@ def cmd_sheet(a):
     cw = a.cell
     ch = round(cw * info["h"] / info["w"])
     rows = (len(times) + a.cols - 1) // a.cols
-    sheet = Image.new("RGB", (a.cols * cw, rows * (ch + 22)), (255, 255, 255))
+    gap = 10
+    sw, sh = cw + gap, ch + 22 + gap
+    sheet = Image.new("RGB", (a.cols * sw + gap, rows * sh + gap), (128, 132, 138))
     dr = ImageDraw.Draw(sheet)
     with tempfile.TemporaryDirectory() as tmp:
         for k, t in enumerate(times):
             p = Path(tmp) / f"{k:04d}.png"
+            x, y = gap + (k % a.cols) * sw, gap + (k // a.cols) * sh
             subprocess.run([FFMPEG, "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", a.video, "-frames:v", "1", "-vf", f"scale={cw}:{ch}", str(p)],
                            creationflags=LOW)
             if p.exists():
                 with Image.open(p) as im:
-                    sheet.paste(im.convert("RGB"), ((k % a.cols) * cw, (k // a.cols) * (ch + 22)))
-            dr.text(((k % a.cols) * cw + 6, (k // a.cols) * (ch + 22) + ch + 4), f"{t:.2f}s", fill=(0, 0, 0))
+                    sheet.paste(im.convert("RGB"), (x, y))
+            dr.rectangle([x - 1, y - 1, x + cw, y + ch], outline=(20, 20, 20))
+            dr.text((x + 4, y + ch + 5), f"{t:.2f}s", fill=(255, 255, 255))
     sheet.save(a.out, quality=88)
     print("wrote", a.out, sheet.size, len(times), "frames")
 
