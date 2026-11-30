@@ -136,8 +136,14 @@ $ONE python -X utf8 -I $L/render.py --url http://127.0.0.1:8305/index.html --w 1
 | `crackle` | 타닥(불) | `d`, `density` |
 | `tick` | 틱(작은 점) | `f`, `d` |
 | `drone` | 낮은 깔림 | `d`, `f` |
+| `file` | 녹음 파일(wav·mp3) | `src` sound.json 기준 경로, `start` 시작 초(빼면 앞 무음만 자름), `d` 길이·`fade` 끝 줄임, `at` 가장 큰 곳을 t+at 초에, `rate` 음 높이(1.1225 = 한 음 위, 길이도 같이 바뀜), `rev` 거꾸로, `norm` 최고점 1로(기본 켬) |
 
 모든 사건에 `gain`(크기), `pan`(-1 왼쪽 ~ 1 오른쪽). `seed` 를 바꾸면 잡음 결이 바뀐다(기본 2305).
+
+녹음 파일을 쓸 때:
+- 녹음 타격은 봉우리가 뾰족해서 -14 LUFS 에 못 미치면 `sound` 가 봉우리만 눌러(limiter) 맞춘다. 합성 소리만 쓴 sound.json 은 예전과 같은 파일이 나온다.
+- 영상 맨 처음(0~0.02초)에 큰 타격을 두면 mp4 로 담을 때 최고점이 튄다(+2 dBFS 실측). 첫 타격은 `t: 0.02`.
+- 소리 파일은 이 저장소에 넣지 않는다. 믹스킷 효과음은 도구·틀에 넣어 다시 나눠 주는 것이 약관으로 금지다. 작업 폴더에 받아 쓴다.
 
 ```
 python -X utf8 -I $L/intro.py sound 작업/comp/sound.json 작업/out/intro_audio.wav

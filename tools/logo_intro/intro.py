@@ -61,8 +61,9 @@ class Synth:
             sig = sig[-i0:]
             i0 = 0
         k = min(len(sig), self.n - i0)
-        self.L[i0:i0 + k] += sig[:k] * np.cos((pan + 1) * np.pi / 4) * gain
-        self.R[i0:i0 + k] += sig[:k] * np.sin((pan + 1) * np.pi / 4) * gain
+        left, right = (sig[:k, 0], sig[:k, 1]) if sig.ndim == 2 else (sig[:k], sig[:k])
+        self.L[i0:i0 + k] += left * np.cos((pan + 1) * np.pi / 4) * gain
+        self.R[i0:i0 + k] += right * np.sin((pan + 1) * np.pi / 4) * gain
 
     def filt(self, x, kind, *cut, order=2):
         from scipy.signal import butter, lfilter
@@ -127,6 +128,39 @@ class Synth:
         env = np.minimum(1, t / 1.2) * np.minimum(1, (d - t) / 1.0)
         return self.filt(sig, "low", 400) * env * 0.16
 
+    def file(self, src, start=None, d=None, at=None, rate=1.0, rev=False, fade=0.05, norm=True):
+        x = load_audio(str((self.base / src).resolve()))
+        if rev:
+            x = x[::-1]
+        if rate != 1.0:
+            from fractions import Fraction
+            from scipy.signal import resample_poly
+            r = Fraction(rate).limit_denominator(200)
+            x = resample_poly(x, r.denominator, r.numerator, axis=0)
+        level = np.abs(x).max(1)
+        top = level.max() + 1e-12
+        if start is None:
+            i0 = max(0, int(np.argmax(level > top * 0.01)) - int(0.003 * SR))
+        else:
+            i0 = int(round(start * SR))
+        x = x[i0:].copy()
+        if at is not None:
+            k = int(0.01 * SR)
+            smooth = np.convolve(np.abs(x).max(1), np.ones(k) / k, "same")
+            shift = int(np.argmax(smooth)) - int(round(at * SR))
+            x = x[shift:] if shift > 0 else np.vstack([np.zeros((-shift, 2)), x])
+            if shift > 0:
+                m = min(len(x), int(0.005 * SR))
+                x[:m] *= np.linspace(0, 1, m)[:, None]
+        if d is not None and len(x) > int(d * SR):
+            x = x[:int(d * SR)]
+            m = min(len(x), int(fade * SR))
+            if m:
+                x[-m:] *= np.linspace(1, 0, m)[:, None] ** 1.5
+        if norm:
+            x = x / (np.abs(x).max() + 1e-12)
+        return x
+
     def write(self, path, fade=0.8):
         env = np.ones(self.n)
         k = int(SR * fade)
@@ -139,6 +173,15 @@ class Synth:
             w.setsampwidth(2)
             w.setframerate(SR)
             w.writeframes((mix * 32767).astype(np.int16).tobytes())
+
+
+@functools.lru_cache(maxsize=None)
+def load_audio(path):
+    r = subprocess.run([FFMPEG, "-hide_banner", "-loglevel", "error", "-i", path, "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"],
+                       capture_output=True, creationflags=LOW)
+    if r.returncode or not r.stdout:
+        raise SystemExit(f"cannot read {path}: {r.stderr.decode(errors='replace')[-300:]}")
+    return np.frombuffer(r.stdout, np.float32).reshape(-1, 2).astype(np.float64)
 
 
 def loudnorm(src, dst, lufs, tp):
@@ -192,6 +235,7 @@ def cmd_serve(a):
 def cmd_sound(a):
     ev = json.loads(Path(a.events).read_text(encoding="utf-8"))
     s = Synth(float(ev["dur"]), int(ev.get("seed", 2305)))
+    s.base = Path(a.events).resolve().parent
     for e in ev["events"]:
         fn = getattr(s, e["type"])
         kw = {k: v for k, v in e.items() if k not in ("type", "t", "gain", "pan")}
@@ -199,8 +243,21 @@ def cmd_sound(a):
     raw = Path(a.out).with_suffix(".raw.wav")
     s.write(raw, float(ev.get("fade", 0.8)))
     loudnorm(str(raw), a.out, a.lufs, a.tp)
-    os.remove(raw)
     i, p = measure_loudness(a.out)
+    if i is not None and i < a.lufs - 0.5:
+        print(f"peaks limited: {i} LUFS at {a.tp} dBFS before")
+        raw_i, _ = measure_loudness(str(raw))
+        lim = Path(a.out).with_suffix(".lim.wav")
+        for extra in (1, 2.5, 4, 5.5, 7):
+            run([FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-i", str(raw), "-af",
+                 f"volume={a.lufs - raw_i + extra:.2f}dB,alimiter=limit={10 ** ((a.tp - 1) / 20):.4f}:attack=2:release=50:level=disabled",
+                 "-ar", str(SR), "-ac", "2", str(lim)])
+            loudnorm(str(lim), a.out, a.lufs, a.tp)
+            i, p = measure_loudness(a.out)
+            if i >= a.lufs - 0.5:
+                break
+        os.remove(lim)
+    os.remove(raw)
     print(f"wrote {a.out} {ev['dur']}s  {i} LUFS  peak {p} dBFS")
 
 
