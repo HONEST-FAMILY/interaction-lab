@@ -18,7 +18,7 @@
 | 0. 로고 원본 | 아래 '재료 찾는 순서' | SVG · AI · PDF (없으면 가로 1000px 이상 PNG) |
 | 1. 부품 뽑기 | `logo_parts.py extract` | `items.json` + 번호 붙은 확인 그림 |
 | 2. 원본과 같은지 | `logo_parts.py verify` (공용 줄) | PASS = 원본과 어긋남 1% 이하, 색 차 30 이하 |
-| 3. 부품 묶기 | `groups.json` → `logo_parts.py group` | `polys.json` + `polys_parts.png` |
+| 3. 부품 묶기 | `groups.json` → `logo_parts.py group` (그림 로고는 이어서 `refit`) | `polys.json` + `polys_parts.png` |
 | 4. 작업 폴더 | `intro.py new` | `index.html` `kit.js` `brand.js` `sound.json` |
 | 5. 움직임 짜기 | `brand.js` 고치며 `intro.py serve` 로 보기 | 가로 · 세로 둘 다 |
 | 6. 굽기 | `render.py` (공용 줄) | 1920×1080 · 1080×1920, 60fps, 소리 없음 |
@@ -80,6 +80,17 @@ python -X utf8 -I $L/logo_parts.py group 작업/parts 작업/parts/groups.json -
 ```
 
 `polys_parts.png` 로 부품마다 다른 색이 칠해졌는지 눈으로 본다.
+
+그림(PNG) 로고면 묶은 바로 뒤에 윤곽을 원본 가장자리에 다시 맞춘다.
+
+```
+python -X utf8 -I $L/logo_parts.py refit 작업/parts 작업/comp/polys.json
+```
+
+- 색을 나눠 딴 윤곽은 원본 가장자리보다 평균 0.2~0.5원본px 안쪽이다. 굵은 글자는 티가 안 나지만, 가는 손글씨는 30% 가늘어 보이고(잉크 양 65%), 원본에서 맞닿은 곳(맞잡은 손 같은 이음새)은 흰 틈으로 떨어진다. `verify` 는 2px 밖만 보므로 이걸 못 잡는다.
+- `refit` 은 원본 그림을 같은 격자로 키운 뒤, 부품마다 그 부품 색이 50% 덮인 선을 새 윤곽으로 삼는다. 두 부품이 2원본px 안으로 가까운 곳만 40% 선을 쓴다. 그래서 원본에서 반쯤 덮여 이어진 이음새는 잇고, 확실히 떨어진 곳은 그대로 둔다.
+- 결과 줄: 부품마다 넓이 변화와 가장자리가 움직인 거리 / `after` 빠진 곳 0%, 겹침 0.98 안팎 / 가까운 쌍마다 흰 틈 전→후. 옛 윤곽은 `polys.before-refit.json` 으로 남는다. `polys_refit.png` = 위가 전, 아래가 후(빨강 빠진 곳, 파랑 더 생긴 곳).
+- 벡터 로고(SVG·AI·PDF)는 하지 않는다. 이미 원본 그대로다.
 
 ## 4~5. 움직임 짜기
 

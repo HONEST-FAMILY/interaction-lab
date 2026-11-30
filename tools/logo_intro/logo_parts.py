@@ -615,6 +615,122 @@ def cmd_group(a):
     print(f"wrote {out} ({out.stat().st_size} bytes), preview {gp}")
 
 
+def cmd_refit(a):
+    import cv2
+    from PIL import Image
+    from scipy import ndimage
+    from skimage import measure
+
+    out_dir = Path(a.dir)
+    data = json.loads((out_dir / "items.json").read_text(encoding="utf-8"))
+    rasters = {k: s for k, s in data["sources"].items() if s["kind"] == "raster"}
+    if not rasters:
+        raise SystemExit("refit is for raster logos: items.json has no raster source")
+    src = rasters[a.src] if a.src else next(iter(rasters.values()))
+    f = Path(a.image or src["file"])
+    if not f.exists():
+        f = out_dir.parent / src["file"]
+    path = Path(a.polys)
+    parts = json.loads(path.read_text(encoding="utf-8"))
+    names = [n for n in parts if not a.parts or n in a.parts.split(",")]
+    x0, y0, x1, y1 = src["view"]
+    W, H = round(x1 - x0), round(y1 - y0)
+    im = Image.open(f).convert("RGBA")
+    flat = Image.new("RGBA", im.size, (255, 255, 255, 255))
+    flat.alpha_composite(im)
+    scale = W / im.width
+    rgb = cv2.resize(np.asarray(flat.convert("RGB")).astype(np.float32) / 255, (W, H), interpolation=cv2.INTER_CUBIC).clip(0, 1)
+    paper = np.median(np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]]), axis=0)
+
+    def fill_mask(polys, rule):
+        m = np.zeros((H, W), np.uint8)
+        for q in polys:
+            one = np.zeros((H, W), np.uint8)
+            cv2.fillPoly(one, [np.round(np.asarray(q, np.float64).reshape(-1, 2) - [x0, y0]).astype(np.int32)], 1)
+            m = m ^ one if rule == "evenodd" else m | one
+        return m > 0
+
+    def cover(fill):
+        p = np.array([int(fill[i:i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
+        d = paper - p
+        return (((paper - rgb) @ d) / max(float(d @ d), 1e-6)).clip(0, 1)
+
+    old = {n: fill_mask(parts[n]["polys"], parts[n].get("rule", "evenodd")) for n in names}
+    lab = np.zeros((H, W), np.int16)
+    for k, n in enumerate(names, 1):
+        lab[old[n]] = k
+    dist, idx = ndimage.distance_transform_edt(lab == 0, return_indices=True)
+    near = lab[idx[0], idx[1]]
+    reach = a.join_px * scale
+    pairs = {}
+    d1 = np.full((H, W), np.inf, np.float32)
+    d2 = np.full((H, W), np.inf, np.float32)
+    for k, n in enumerate(names, 1):
+        dk = ndimage.distance_transform_edt(lab != k).astype(np.float32)
+        for j, m in enumerate(names[k:], k + 1):
+            sel = lab == j
+            g = float(dk[sel].min()) if sel.any() else math.inf
+            if g <= reach:
+                pairs[(n, m)] = g
+        d2 = np.minimum(d2, np.maximum(d1, dk))
+        d1 = np.minimum(d1, dk)
+    boost = np.where(d2 <= reach, a.level / a.join_level, 1.0).astype(np.float32)
+    grow = dist <= a.grow_px * scale
+    k3 = np.ones((3, 3), np.uint8)
+    dec = decimals_for(max(W, H))
+    result = dict(parts)
+    new = {}
+    ink = np.zeros((H, W), bool)
+    for k, n in enumerate(names, 1):
+        cov = cover(parts[n]["fill"])
+        mine = (near == k) & grow
+        ink |= (cov >= a.level) & mine
+        field = np.pad(np.where(cv2.dilate(mine.astype(np.uint8), k3) > 0, cov * boost, 0).astype(np.float32), 1)
+        polys = []
+        for c in measure.find_contours(field, a.level):
+            q = cv2.approxPolyDP((c[:, ::-1] - 1).astype(np.float32).reshape(-1, 1, 2), a.eps, True).reshape(-1, 2)
+            q = [(round(float(x) + x0, dec), round(float(y) + y0, dec)) for x, y in q]
+            if len(q) >= 3 and abs(area(q)) >= a.min_area:
+                polys.append(q)
+        if not polys:
+            raise SystemExit(f"part '{n}' lost every outline at level {a.level}")
+        new[n] = fill_mask(polys, "evenodd")
+        result[n] = dict(parts[n], polys=[[c for xy in q for c in xy] for q in polys], bbox=[round(v, dec) for v in bbox_of(polys)], rule="evenodd")
+        o, w = int(old[n].sum()), int(new[n].sum())
+        edge = int((old[n] & ~(cv2.erode(old[n].astype(np.uint8), k3) > 0)).sum()) or 1
+        print(f"{n:18s} area {o:8d} -> {w:8d} ({w / max(o, 1):.3f})  edge moved {(w - o) / edge / scale:+.2f} source px  outlines {len(parts[n]['polys'])} -> {len(polys)}")
+    before = lab > 0
+    after = np.zeros((H, W), bool)
+    for n in names:
+        after |= new[n]
+    rows = []
+    for tag, m in (("before", before), ("after", after)):
+        near_m = cv2.dilate(m.astype(np.uint8), k3) > 0
+        near_i = cv2.dilate(ink.astype(np.uint8), k3) > 0
+        missing, extra = ink & ~near_m, m & ~near_i
+        print(f"{tag:6s} area vs source ink {m.sum() / max(ink.sum(), 1):.3f}, overlap {(m & ink).sum() / max((m | ink).sum(), 1):.3f},"
+              f" missing {missing.sum() / max(ink.sum(), 1):.2%}, extra {extra.sum() / max(ink.sum(), 1):.2%} beyond 1 unit")
+        img = np.full((H, W, 3), 255, np.uint8)
+        img[m & ink] = (200, 200, 200)
+        img[missing] = (220, 30, 30)
+        img[extra] = (30, 90, 230)
+        rows.append(cv2.resize(img, (1500, round(1500 * H / W)), interpolation=cv2.INTER_AREA))
+    for (n, m), g in pairs.items():
+        dn = ndimage.distance_transform_edt(~new[n])
+        g2 = float(dn[new[m]].min()) if new[m].any() else math.inf
+        print(f"near pair {n}-{m}: white gap {max(0.0, g - 1) / scale:.2f} -> {max(0.0, g2 - 1) / scale:.2f} source px")
+    out = Path(a.out) if a.out else path
+    if out.resolve() == path.resolve():
+        keep = path.with_name(path.stem + ".before-refit.json")
+        if not keep.exists():
+            keep.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+            print(f"kept old outlines: {keep}")
+    out.write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")
+    sheet = out.with_name(out.stem + "_refit.png")
+    Image.fromarray(np.vstack([rows[0], np.full((12, 1500, 3), 255, np.uint8), rows[1]])).save(sheet)
+    print(f"wrote {out} ({out.stat().st_size} bytes), before/after sheet {sheet} (grey=match, red=missing, blue=extra)")
+
+
 def mask_of(img, key):
     a = np.asarray(img.convert("RGB")).astype(np.int16)
     return a, np.abs(a - np.array(key, dtype=np.int16)).sum(axis=2) > 60
@@ -718,8 +834,21 @@ def main():
     g.add_argument("dir")
     g.add_argument("groups")
     g.add_argument("--out", default="")
+    r = sub.add_parser("refit")
+    r.add_argument("dir")
+    r.add_argument("polys")
+    r.add_argument("--out", default="")
+    r.add_argument("--src", default="")
+    r.add_argument("--image", default="")
+    r.add_argument("--parts", default="")
+    r.add_argument("--level", type=float, default=0.5)
+    r.add_argument("--join-level", type=float, default=0.4)
+    r.add_argument("--join-px", type=float, default=2.0)
+    r.add_argument("--grow-px", type=float, default=2.5)
+    r.add_argument("--eps", type=float, default=0.3)
+    r.add_argument("--min-area", type=float, default=20.0)
     a = ap.parse_args()
-    {"extract": cmd_extract, "group": cmd_group, "verify": cmd_verify}[a.cmd](a)
+    {"extract": cmd_extract, "group": cmd_group, "refit": cmd_refit, "verify": cmd_verify}[a.cmd](a)
 
 
 if __name__ == "__main__":
