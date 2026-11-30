@@ -1,0 +1,103 @@
+{
+ "parts": {
+  "roof_outer": [
+   "main:92"
+  ],
+  "roof_inner": [
+   "main:18"
+  ],
+  "finial": [
+   "main:91"
+  ],
+  "flame": [
+   "main:90"
+  ],
+  "figL_tower": [
+   "main:19-39"
+  ],
+  "figL_beast": [
+   "main:11-17"
+  ],
+  "figR_beast": [
+   "main:40-46"
+  ],
+  "figR_tower": [
+   "main:47-67"
+  ],
+  "mak_small": [
+   "main:0-3"
+  ],
+  "jeok_small": [
+   "main:4-10"
+  ],
+  "swirlL": [
+   "main:68"
+  ],
+  "swirlR": [
+   "main:69"
+  ],
+  "tagline": [
+   "main:70-89"
+  ],
+  "hanja_maek": {
+   "src": "hanja",
+   "cx": [
+    250,
+    415
+   ]
+  },
+  "hanja_jeok": {
+   "src": "hanja",
+   "cx": [
+    420,
+    600
+   ]
+  },
+  "hangul_maek": {
+   "src": "hangul",
+   "cx": [
+    260,
+    418
+   ]
+  },
+  "hangul_jeok": {
+   "src": "hangul",
+   "cx": [
+    419,
+    600
+   ]
+  },
+  "guardian": {
+   "src": "front",
+   "cx": [
+    300,
+    520
+   ],
+   "cy": [
+    150,
+    320
+   ]
+  },
+  "set_left": {
+   "src": "set",
+   "cx": [
+    200,
+    300
+   ]
+  },
+  "set_mid": {
+   "src": "set",
+   "cx": [
+    330,
+    460
+   ]
+  },
+  "set_right": {
+   "src": "set",
+   "cx": [
+    490,
+    600
+   ]
+  }
+ }
+}

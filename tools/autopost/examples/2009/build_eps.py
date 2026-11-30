@@ -2,6 +2,7 @@ import html
 import os
 import re
 import shutil
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -17,6 +18,8 @@ SITE = Path(os.environ.get('SITE_DIR', 'site'))
 HASH = '621cf0e8'
 ASSET = f'script-{HASH}'
 WEB_W = 1280
+VIDEO = ('.mp4', '.webm', '.mov')
+FFMPEG = os.environ.get('FFMPEG') or ('C:/Users/ssa41/bin/ffmpeg.exe' if os.path.exists('C:/Users/ssa41/bin/ffmpeg.exe') else 'ffmpeg')
 SLUG = {'ep1': 'museum', 'maek': 'maekjeok'}
 PAGE_TITLE = {
     'ep1': '월간 어니스트 1편 · 춘천 애니메이션 박물관',
@@ -81,9 +84,36 @@ def linkify(t):
     return ''.join(out)
 
 
-def is_phone(f):
-    with Image.open(SHOTS / f) as im:
-        return im.height > im.width
+def is_video(f):
+    return Path(f).suffix.lower() in VIDEO
+
+
+def poster_name(f):
+    return Path(f).stem + '.poster.jpg'
+
+
+def web_name(f):
+    return poster_name(f) if is_video(f) else f
+
+
+def write_poster(src, out):
+    own, tmp = src.with_suffix('.jpg'), None
+    if not own.exists():
+        own = tmp = out.with_suffix('.raw.jpg')
+        subprocess.run([FFMPEG, '-hide_banner', '-loglevel', 'error', '-y', '-sseof', '-0.5', '-i', str(src),
+                        '-frames:v', '1', '-q:v', '2', str(own)], check=True)
+    with Image.open(own) as im:
+        im = im.convert('RGB')
+        if im.width > im.height and im.width > WEB_W:
+            im = im.resize((WEB_W, round(im.height * WEB_W / im.width)), Image.LANCZOS)
+        im.save(out, quality=80, optimize=True, progressive=True)
+    if tmp:
+        tmp.unlink()
+
+
+def is_phone(f, sizes):
+    w, h = sizes[f]
+    return h > w
 
 
 def ep_files(ep):
@@ -109,6 +139,10 @@ def write_images(dst):
     w = dst / 'w'
     w.mkdir(parents=True, exist_ok=True)
     for f in all_files():
+        if is_video(f):
+            shutil.copy2(SHOTS / f, w / f)
+            write_poster(SHOTS / f, w / poster_name(f))
+            continue
         with Image.open(SHOTS / f) as im:
             im = im.convert('RGB')
             if im.width > im.height and im.width > WEB_W:
@@ -154,17 +188,24 @@ def write_zip(dst, ep):
     return zp
 
 
+def media(f, w, h):
+    if is_video(f):
+        return (f'<video src="{ASSET}/w/{e(f)}" poster="{ASSET}/w/{e(poster_name(f))}" width="{w}" height="{h}" '
+                f'controls playsinline preload="none"></video>')
+    return (f'<a href="{ASSET}/w/{e(f)}" target="_blank" rel="noopener">'
+            f'<img src="{ASSET}/w/{e(f)}" width="{w}" height="{h}" alt="" loading="lazy" decoding="async"></a>')
+
+
 def render_shots(shots, sizes):
     if not shots:
         return ''
-    phones = [s for s in shots if is_phone(s[0])]
-    pcs = [s for s in shots if not is_phone(s[0])]
+    phones = [s for s in shots if is_phone(s[0], sizes)]
+    pcs = [s for s in shots if not is_phone(s[0], sizes)]
     out = []
     for f, cap in pcs:
         w, h = sizes[f]
         out.append(
-            f'<figure class="shot"><a href="{ASSET}/w/{e(f)}" target="_blank" rel="noopener">'
-            f'<img src="{ASSET}/w/{e(f)}" width="{w}" height="{h}" alt="" loading="lazy" decoding="async"></a>'
+            f'<figure class="shot">{media(f, w, h)}'
             f'<figcaption><span class="fn">{e(f)}</span>{nbcap(cap)}</figcaption></figure>')
     if phones:
         cls = 'phones one' if len(phones) == 1 else 'phones'
@@ -172,8 +213,7 @@ def render_shots(shots, sizes):
         for f, cap in phones:
             w, h = sizes[f]
             items.append(
-                f'<figure class="shot ph"><a href="{ASSET}/w/{e(f)}" target="_blank" rel="noopener">'
-                f'<img src="{ASSET}/w/{e(f)}" width="{w}" height="{h}" alt="" loading="lazy" decoding="async"></a>'
+                f'<figure class="shot ph">{media(f, w, h)}'
                 f'<figcaption><span class="fn">{e(f)}</span>{nbcap(cap)}</figcaption></figure>')
         out.append(f'<div class="{cls}">' + ''.join(items) + '</div>')
     return '<p class="tag">[자료화면]</p>' + ''.join(out)
@@ -300,6 +340,7 @@ h1{font-size:28px;line-height:1.34;letter-spacing:-.035em;margin:0 0 14px;font-w
 .shot{margin:0 0 10px}
 .shot a{display:block;border-radius:10px;overflow:hidden;background:#191f28;line-height:0}
 .shot img{width:100%;height:auto;display:block}
+.shot video{width:100%;height:auto;display:block;border-radius:10px;background:#191f28}
 .shot figcaption{font-size:13.5px;color:var(--muted);margin:6px 2px 0;line-height:1.55}
 .shot .fn{display:inline-block;font-size:11.5px;font-weight:700;color:#8b95a1;background:#f2f4f6;border-radius:5px;padding:0 5px;margin-right:6px;font-variant-numeric:tabular-nums;vertical-align:1px}
 .phones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:440px;margin:0 auto 10px}
@@ -388,7 +429,7 @@ def main():
     write_images(dst)
     sizes = {}
     for f in all_files():
-        with Image.open(dst / 'w' / f) as im:
+        with Image.open(dst / 'w' / web_name(f)) as im:
             sizes[f] = im.size
     for ep in EPISODES:
         zp = write_zip(dst, ep)

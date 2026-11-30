@@ -16,6 +16,7 @@
 | 2. 원고 대조 | `check_fidelity.py` | 대표 원고 문장이 대본에 글자 그대로 있는지 |
 | 3. 대본 페이지 | `examples/2009/build_eps.py` | 편마다 한 페이지 + 자료화면 묶음(zip) |
 | 4. 인터랙션 영상 | `rec_smooth.py` + `smooth_check.py` + `encode.py` | hero.mp4 / thumb.mp4 / reel.mp4 와 포스터 |
+| 4-1. 로고 아트 인트로 (포트폴리오) | `../logo_intro/` (README.md) | intro_16x9.mp4 = 유튜브 자료화면 맨 앞 · reel_intro.mp4 = 인트로 + reel.mp4 |
 | 5. 블로그 글 | `examples/2009/build_post.py` → `publish_blog.sh` | honest-family.com/blog 글 (맨 위·썸네일 영상) |
 | 6. 네이버 · 인스타 | 라이브러리 노트대로 (크롬 devtools MCP, 로그인은 사람 몫) | 맨 위 영상 글 / 릴스 |
 
@@ -23,7 +24,7 @@
 
 `script_data.py` 한 파일에 편 하나(또는 여러 편)를 적는다. 장면(scene) 안에 박자(beat), 박자 안에 자료화면(shots)과 말(lines).
 
-- `shots`: `[('그림파일.jpg', '그 그림에서 보여 줄 것 한 줄')]` — 그림은 `SHOTS_DIR` 폴더에서 찾는다.
+- `shots`: `[('그림파일.jpg', '그 그림에서 보여 줄 것 한 줄')]` — 그림은 `SHOTS_DIR` 폴더에서 찾는다. 영상(`.mp4 .webm .mov`)도 된다: 페이지에서 바로 재생되고 묶음에 그대로 들어간다(포스터 = 같은 이름 .jpg, 없으면 끝 0.5초 전 장면). 포트폴리오 편은 인트로 첫 자료화면이 로고 아트 인트로 `00-logo-intro.mp4` 다(`../logo_intro/README.md` 9절).
 - `lines`: `(N, '말')` 대표가 말하는 문장 / `(C, '자막')` 화면 글자 / `(S, '무음 메모')`.
 - 마무리 '의뢰하고 싶다면?' 은 `ASK(가격 자막, 가격 문장…)` 으로 쓴다(대표 공용 네 문장 사이에 그날 가격표 숫자 + 아웃트로 그림). 가격은 대본을 쓰는 날 honest-family.com/price 를 열어 읽은 숫자로 바꾸고(`PRICE_*` 값), 가격표에 적힌 사실만 말한다(누구나 하는 말을 덧붙이지 않는다). 기준 = 라이브러리 대본 틀 노트 '마무리 가격' (2026-11-17 대표 승인).
 - 인트로는 인사 앞에 질문 한 문장, 소개 문장 뒤에 미리 알림 한 문장(본보기: 월간 어니스트 1편 `EP1`). 올리기 칸(`package`)의 제목·썸네일·설명란 첫 두 줄·고정댓글 가격도 같은 노트의 '올리기 칸'대로. 맥적 편(`MAEK`)도 같은 틀의 2026-11-17 승인본이다(이슈 #2074).
@@ -47,6 +48,8 @@ SHOTS_DIR=그림폴더 SITE_DIR=프론트저장소/public/share/이슈번호 pyt
 ## 4. 인터랙션 영상
 
 `README_video.txt` 참고. 계획 파일(JSON) 하나에 주소, 화면 크기, 순서(스크롤·멈춤·드래그·탭)를 적으면 프레임 단위로 찍어 버벅임 없는 영상을 만든다. 본보기 계획: `plan_maek2_hero.json`(가로 1920, 60fps), `plan_maek2_reel.json`(휴대폰 세로, 30fps).
+
+포트폴리오 편의 유튜브 영상과 인스타 릴스는 맨 앞에 그 고객 로고로 만든 로고 아트 인트로(10~12초, 소리 포함)가 붙는다. 만드는 법과 붙이는 법은 `../logo_intro/README.md`. 블로그 · 네이버 맨 위 `hero.mp4` 와 목록 `thumb.mp4` 에는 붙이지 않는다.
 
 파일 이름은 블로그 규칙대로 `hero.mp4 / hero.jpg / thumb.mp4 / thumb.jpg`(인스타는 `reel.mp4 / reel.jpg`)로 바꿔 프론트 저장소 `public/blog-assets/video/(슬러그)/` 에 둔다.
 
