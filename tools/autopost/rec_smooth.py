@@ -300,7 +300,7 @@ async (eager) => {
   await guard(Promise.all(imgs.map((i) => i.complete ? null : new Promise((r) => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); }))), 20000);
   await guard(Promise.all(imgs.map((i) => (i.decode ? i.decode().catch(() => null) : null))), 20000);
   await guard(document.fonts.ready, 20000);
-  return { images: imgs.length, broken: imgs.filter((i) => !i.naturalWidth && (i.getAttribute('src') || i.srcset)).map((i) => i.currentSrc || i.src), fonts: document.fonts.status, height: document.documentElement.scrollHeight };
+  return { images: imgs.length, broken: imgs.filter((i) => !i.naturalWidth && (i.getAttribute('src') || i.srcset) && !/^data:,?$/.test(i.getAttribute('src') || '')).map((i) => i.currentSrc || i.src), fonts: document.fonts.status, height: document.documentElement.scrollHeight };
 }
 """
 
