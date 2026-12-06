@@ -472,3 +472,30 @@ body{text-wrap:pretty}.title,.q,.start-hero h1,.chhead b{text-wrap:balance}
 .lock-p{margin:0;font-size:16px;line-height:1.65;color:var(--sub)}
 .next:disabled{opacity:.4;cursor:default}
 @media (max-height:560px){.ans-a p{font-size:15px;line-height:1.55}.ans-q{padding:9px 11px}.qa-ban{padding:8px 10px;font-size:13.5px}.qa-hint{font-size:12.5px;padding:7px 10px}}
+.listen,.pocketbtn{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:9px;padding:6px 10px;font-size:13px;font-weight:800;cursor:pointer;background:var(--tone-weak);color:var(--tone-ink);white-space:nowrap}
+.listen svg,.pocketbtn svg{width:15px;height:15px;flex:0 0 auto}
+.listen.on{background:var(--tone);color:#fff}
+.listen .pulse{width:7px;height:7px;border-radius:50%;background:#fff;animation:ttspulse 1.2s ease-in-out infinite}
+@keyframes ttspulse{0%,100%{opacity:1}50%{opacity:.3}}
+.pocketbtn{display:none;background:var(--bg2);color:var(--sub)}
+.app.is-listening .pocketbtn{display:inline-flex}
+.app.is-listening .qbox{display:none}
+@media (hover:hover) and (pointer:fine){.app.is-listening .pocketbtn{display:none}}
+.nav .ttsplay,.nav .ttsrate{display:none}
+.app.is-listening .nav .askq{display:none}
+.app.is-listening .nav .ttsplay{display:flex;align-items:center;justify-content:center;gap:6px;flex:1;min-width:0;background:var(--tone);color:#fff;white-space:nowrap}
+.app.is-listening .nav .ttsplay svg{width:18px;height:18px;flex:0 0 auto}
+.app.is-listening .nav .ttsrate{display:block;flex:0 0 62px;background:var(--bg2);color:var(--sub);font-size:15px}
+.app.is-listening .nav .prev{flex:0 0 70px}
+.app.is-listening .nav .next{flex:0 0 70px;background:var(--tone-weak);color:var(--tone-ink)}
+.pocket{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#000;color:#868E96;text-align:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pocket[hidden]{display:none}
+.pk-in{display:grid;justify-items:center;gap:8px;padding:24px}
+.pk-in b{font-size:18px;color:#ADB5BD}
+.pk-where{font-size:14px;max-width:280px}
+.pk-open{position:relative;overflow:hidden;margin:18px 0 6px;border:1.5px solid #343A40;background:transparent;color:#ADB5BD;border-radius:999px;padding:15px 28px;font-size:15px;font-weight:700;cursor:pointer;touch-action:none}
+.pk-open i{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.16)}
+.pk-open span{position:relative}
+.pk-open.hold i{width:100%;transition:width .9s linear}
+.pk-in small{font-size:12.5px;line-height:1.55;color:#5C636A;max-width:250px}
+@media (prefers-reduced-motion:reduce){.listen .pulse{animation:none}.pk-open.hold i{transition:none}}

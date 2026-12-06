@@ -22,6 +22,96 @@
   function paras(s) { return String(s || '').split(/\n+/).filter(function (p) { return p.trim() !== ''; }); }
   function mmdd(s) { var m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? (+m[1]) + '/' + (+m[2]) : ''; }
 
+  var DAYS = { '월': '월요일', '화': '화요일', '수': '수요일', '목': '목요일', '금': '금요일', '토': '토요일', '일': '일요일' };
+  var CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+  var ORD = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째', '일곱째', '여덟째', '아홉째', '열째'];
+  function ordinal(k) { return ORD[k] || (k + 1) + '번째'; }
+  function batchim(w) {
+    var ch = String(w || '').replace(/[^가-힣A-Za-z0-9]+$/, '').slice(-1);
+    if (!ch) return 0;
+    var code = ch.charCodeAt(0);
+    if (code >= 0xAC00 && code <= 0xD7A3) return (code - 0xAC00) % 28;
+    if (/\d/.test(ch)) return { 0: 21, 1: 8, 3: 16, 6: 1, 7: 8, 8: 8 }[ch] || 0;
+    return /[lr]/i.test(ch) ? 8 : (/[mn]/i.test(ch) ? 4 : 0);
+  }
+  function toward(w) { var b = batchim(w); return w + (b && b !== 8 ? '으로' : '로'); }
+  function validDay(m, d) { return +m >= 1 && +m <= 12 && +d >= 1 && +d <= 31; }
+  function dropAside(t) {
+    var part = /^(\d)\s*\/\s*(\d)$/.exec(t);
+    if (part) return +part[1] <= +part[2];
+    return /#\d|(^|[^A-Za-z])P\d|\d\s*쪽/.test(t) ||
+      /^\d+\s*장(\s|$|[①-⑳])/.test(t) ||
+      /^[\d①-⑳\s.,]+$/.test(t) ||
+      /^[A-Za-z][A-Za-z0-9 .,&+'’\-]*$/.test(t) ||
+      /^(출처|근거|참고|원문)/.test(t) ||
+      /^(요청서|견적서|기능정의서|제안서|계약서|사양서|메일|회신|이슈|댓글)\s*\d/.test(t) ||
+      /(\d{1,2}\/\d{1,2}|\d{4}-\d{1,2}-\d{1,2}).*(확인|회신|메일|댓글|통화|카톡|문자|지시|답변|답장)/.test(t);
+  }
+  function spoken(s) {
+    s = String(s == null ? '' : s);
+    s = s.replace(/([^.?!,\s])[ \t]*\n+\s*/g, '$1. ').replace(/\n+/g, ' ');
+    s = s.replace(/\*\*(.+?)\*\*/g, '$1').replace(/==(.+?)==/g, '$1').replace(/\*\*|==/g, ' ');
+    s = s.replace(/https?:\/\/[^\s)]+/g, ' ').replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, ' ');
+    s = s.replace(/[㐀-䶿一-鿿　-〃，！？]+/g, ' ');
+    s = s.replace(/[“”"‘’'`´«»「」『』〈〉《》]/g, '');
+    s = s.replace(/(^|[\s(（\[])(?:예|ex|e\.g\.)\s*[:)]\s*/gi, '$1예를 들어 ');
+    s = s.replace(/(^|\s)(\d{1,2})\)\s*/g, '$1$2번, ');
+    for (var g = 0; g < 4 && /[(（\[【][^()（）\[\]【】]*[)）\]】]/.test(s); g++) {
+      s = s.replace(/\s*[(（\[【]([^()（）\[\]【】]*)[)）\]】]([가-힣]*)/g, function (all, inner, tail, off, str) {
+        var t = inner.trim();
+        if (!t || dropAside(t)) return tail;
+        if (DAYS[t] && /(\d{1,2}\/\d{1,2}|\d+일|\d{1,2}\.\d{1,2}\.?)\s*$/.test(str.slice(0, off))) return ' ' + DAYS[t] + tail;
+        return tail + ', ' + t + ', ';
+      });
+    }
+    s = s.replace(/[()（）\[\]【】{}]/g, ' ');
+    s = s.replace(/\s*(?:→|⟶|➔|➜|➡|⇒|->|=>)\s*/g, ', 그다음 ');
+    s = s.replace(/(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})(?!\d)/g, function (a, y, m, d) { return validDay(m, d) ? y + '년 ' + (+m) + '월 ' + (+d) + '일' : a; });
+    s = s.replace(/(^|[^\d.\/])(\d{1,2})\/(\d{1,2})(?![\d\/])/g, function (a, p, m, d) { return p + (validDay(m, d) ? (+m) + '월 ' + (+d) + '일' : d + ' 중 ' + m); });
+    s = s.replace(/(\d{1,2}):(\d{2})(?!\d)/g, function (a, h, mm) { return (+h) + '시' + (+mm ? ' ' + (+mm) + '분' : ''); });
+    s = s.replace(/(\d)\s*:\s*(\d)/g, '$1 대 $2');
+    s = s.replace(/\$\s?(\d+(?:[.,]\d+)*)/g, '$1달러').replace(/₩\s?(\d+(?:[.,]\d+)*)/g, '$1원');
+    s = s.replace(/#(\d+)/g, '$1번');
+    s = s.replace(/([A-Za-z])\+(?![A-Za-z0-9가-힣])/g, '$1 플러스');
+    s = s.replace(/\+\s*(α|알파)/g, ' 플러스 알파');
+    s = s.replace(/(^|\s)\+(?=\d)/g, '$1플러스 ');
+    s = s.replace(/(\d[\d,.]*\s*[만천억조]?\s*(?:원|달러|%|주|개월|일|년|시간|분|장|명|건|개|회|번)?)\s*\+\s*(?=\d)/g, '$1 더하기 ');
+    s = s.replace(/\s*\+\s*/g, ' 그리고 ');
+    s = s.replace(/(\d[\d,.]*\s*[만천억조]?\s*(?:원|달러|%|명|개|건|장|배)?)\s*[x×X✕]\s*(?=\d)/g, '$1 곱하기 ');
+    s = s.replace(/÷/g, ' 나누기 ').replace(/\s*[≈≒]\s*/g, ', 약 ').replace(/\s*=\s*/g, ', 즉 ');
+    s = s.replace(/([\d일월년시분])\s*[~∼〜]\s*(?=\d)/g, '$1에서 ').replace(/[~∼〜]/g, ' ');
+    s = s.replace(/\s*(?:←|<-|↔|<->|>|<|›|‹|\|)\s*/g, ', ');
+    s = s.replace(/\s*[·•‧∙・ㆍ]\s*/g, ', ').replace(/\s*\/\s*/g, ', ');
+    s = s.replace(/[①-⑳]/g, function (c) { return ' ' + (CIRCLED.indexOf(c) + 1) + '번 '; });
+    s = s.replace(/([A-Za-z])&([A-Za-z])/g, '$1앤$2').replace(/\s*&\s*/g, ' 그리고 ');
+    s = s.replace(/…|\.{3,}/g, ', ');
+    s = s.replace(/\s+[-–—―−]+\s+/g, ', ').replace(/[–—―]/g, ', ').replace(/−(?=\d)/g, '마이너스 ');
+    s = s.replace(/(^|\s)(?:vs|VS|Vs)\.?(?=\s)/g, '$1대');
+    s = s.replace(/\s*[:;]\s*/g, ', ');
+    s = s.replace(/[ㄱ-ㅎㅏ-ㅣ]+/g, ' ');
+    s = s.replace(/[※*★☆○●◎◇◆□■△▲▽▼♡♥✓✔✕✗✖_^\\@#]|[←-⇿⌀-⏿①-⓿─-➿⬀-⯿️‍]|[\uD800-\uDBFF][\uDC00-\uDFFF]/g, ' ');
+    s = s.replace(/\s+/g, ' ').replace(/\s+([,.?!])/g, '$1').replace(/,(?:\s*,)+/g, ',').replace(/,\s*([.?!])/g, '$1').replace(/([.?!])(?:\s*[.,])+/g, '$1');
+    return s.replace(/^[\s,.]+|[\s,]+$/g, '');
+  }
+  function chunks(s) {
+    var out = [];
+    while (s.length > 90) {
+      var cut = s.lastIndexOf(', ', 90);
+      if (cut < 30) cut = s.lastIndexOf(' ', 90);
+      if (cut < 30) cut = 90;
+      out.push(s.slice(0, cut + 1).trim());
+      s = s.slice(cut + 1).trim();
+    }
+    if (s) out.push(s);
+    return out;
+  }
+  function put(out, s) {
+    s = spoken(s);
+    if (!s) return;
+    if (!/[.?!]$/.test(s)) s += '.';
+    s.replace(/([.?!])\s+/g, '$1\n').split('\n').forEach(function (p) { chunks(p.trim()).forEach(function (q) { if (q) out.push(q); }); });
+  }
+
   var ICON = {
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2.5"/></svg>',
     law: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v17"/><path d="M5 7h14"/><path d="M8 20.5h8"/><path d="M5 7l-2.5 6a2.5 2.5 0 0 0 5 0z"/><path d="M19 7l-2.5 6a2.5 2.5 0 0 0 5 0z"/></svg>',
@@ -474,6 +564,7 @@
         nextBtn.textContent = op < only.length - 1 ? '다음 안 읽은 답' : '다 읽었어요';
         nextBtn.className = 'next ans';
       }
+      if (TTS.on) { nextBtn.textContent = '다음'; nextBtn.className = 'next'; }
       paintQ();
     }
 
@@ -545,6 +636,7 @@
       paintTop(x);
       hintCheck();
       if (history.replaceState && !allMode) history.replaceState(null, '', '#p=' + (i + 1));
+      ttsFollow(x);
     }
     function repaint() { if (allMode) { renderAll(); return; } if (cur >= 0) go(cur, 0, true); }
 
@@ -886,6 +978,293 @@
       go = function (i) { if (i === 0) { location.hash = ''; location.reload(); return; } var t = document.getElementById('p' + (i + 1)); if (t) t.scrollIntoView(); };
       paintQ();
     }
+
+    var SAY_PIC = {
+      quote: function (p, say) { say(p.text); },
+      notify: function (p, say) { say('알림' + (p.app ? ', ' + p.app : '')); say(p.title); say(p.body); },
+      route: function (p, say) { say(p.steps.join(', ') + ' 순서예요'); var on = arr(p.on); if (on.length && p.steps[on[0]]) say('지금은 ' + p.steps[on[0]] + ' 단계예요'); },
+      flow: function (p, say) {
+        p.rows.forEach(function (r) {
+          say((r.kind === 'money' ? '돈, ' : '') + r.from + '에서 ' + toward(r.via || r.to) + (r.what ? ', ' + r.what : ''));
+          if (r.via) say(r.via + '에서 ' + toward(r.to) + (r.what2 ? ', ' + r.what2 : ''));
+        });
+      },
+      money: function (p, say) {
+        function box(b) { return [b.label, b.sub, b.amount].filter(Boolean).join(', '); }
+        say(box(p.top));
+        if (p.split.length > 1) say('이 돈이 이렇게 나뉘어요');
+        p.split.forEach(function (b) { say(box(b)); });
+        say(p.foot);
+      },
+      pay: function (p, say) { p.parts.forEach(function (x) { say([x.when, x.pct + '%', x.amount].filter(Boolean).join(', ')); }); },
+      price: function (p, say) {
+        [[true, '들어가는 것'], [false, '빠지는 것']].forEach(function (g) {
+          var rows = p.rows.filter(function (r) { return !!r.on === g[0]; });
+          if (!rows.length) return;
+          say(g[1]);
+          rows.forEach(function (r) { say(r.name + (r.note ? ', ' + r.note : '')); });
+        });
+      },
+      checks: function (p, say) { p.items.forEach(function (x, k) { say(ordinal(k) + ', ' + x); }); },
+      chips: function (p, say) { say([p.count].concat(p.items).filter(Boolean).join(', ')); },
+      weeks: function (p, say) { p.rows.forEach(function (r) { say(r.filter(Boolean).join(', ')); }); },
+      doors: function (p, say) {
+        var list = p.hl == null ? p.items : arr(p.hl).map(function (k) { return p.items[k]; }).filter(Boolean);
+        list.forEach(function (d) { say([d.name, d.sub].filter(Boolean).join(', ')); });
+      },
+      house: function (p, say) { say(p.roof); SAY_PIC.doors({ items: p.doors }, say); if (p.shared && p.shared.length) say('같이 쓰는 것, ' + p.shared.join(', ')); },
+      blocks: function (p, say) { p.stages.forEach(function (s) { say([s.name, s.sub, s.blocks.join(', ')].filter(Boolean).join(', ')); }); say(p.total); },
+      img: function (p, say) { say(p.cap); },
+      vs: function (p, say) { function side(x) { return x[0] + ', ' + arr(x[1]).join(', '); } say(side(p.a)); say('반면 ' + side(p.b)); },
+      fork: function (p, say) { say(p.top); say(p.ok.join(', ')); say(p.no.join(', ')); },
+      traps: function (p, say) { say(p.items.map(function (t) { return t.name; }).join(', ')); },
+      trap: function (p, say) { say(p.name); say(p.sub); },
+      steps: function (p, say) { p.items.forEach(function (x, k) { say(ordinal(k) + ', ' + x[0] + ', ' + x[1]); }); },
+      chat: function (p, say) { say([p.from, p.ko].filter(Boolean).join(', ')); },
+      msgr: function (p, say) { say(p.tw.join(', ')); say(p.kr.join(', ')); },
+      phrases: function (p, say) { say(p.items.join(', ')); },
+      pcard: function (p, say) { say(p.cap); },
+      album: function (p, say) { say([p.title, p.inside].filter(Boolean).join(', ')); },
+      search: function (p, say) { say(p.filters.join(', ')); say(p.count); say([p.name, '지금 사면 ' + p.buy, '지금 팔면 ' + p.sell].join(', ')); },
+      scan: function (p, say) { say([p.code, p.status].filter(Boolean).join(', ')); p.notes.forEach(function (n) { say(n.filter(Boolean).join(', ')); }); }
+    };
+
+    function bare(name) { return String(name || '').replace(/\s*[(（][^)）]*[)）]/g, ''); }
+    function script(x) {
+      var c = x.c, t = c.type || 'scene', ch = D.chapters[x.ci], out = [];
+      function say(s) { put(out, s); }
+      function pause(ms) { out.push({ pause: ms }); }
+      if (x.isAns) {
+        say('물어본 것, ' + c.q.body);
+        pause(400);
+        say('답');
+        paras(c.q.answer).forEach(say);
+        return out;
+      }
+      if (x.k === 0 && ch.no) { say(ch.no + ', ' + ch.title); say(ch.lead); pause(300); }
+      if (c.say) { arr(c.say).forEach(say); return out; }
+      if (t === 'start') { say(c.eyebrow); say(c.title); arr(c.body).forEach(say); if (c.meta) say(c.meta.join(', ')); return out; }
+      if (t === 'quiz') {
+        say(c.label || ((ch.no ? ch.no + ' 끝' : '확인') + ', 한 문제'));
+        say(c.q);
+        c.options.forEach(function (o, k) { say((k + 1) + '번, ' + o); });
+        pause(2500);
+        say('정답은 ' + (c.answer + 1) + '번, ' + c.options[c.answer]);
+        say(c.why);
+        return out;
+      }
+      say(c.kicker);
+      say(c.title);
+      if (t === 'talk') c.lines.forEach(function (l) { say(bare(l.label || castOf(l.who).name) + ', ' + l.text); });
+      if (t === 'list') c.items.forEach(function (it, k) { var a = arr(it); say((c.style === 'ban' ? '' : ordinal(k) + ', ') + a[0] + (a[1] ? ', ' + a[1] : '')); });
+      if (t === 'numbers' || t === 'spine') c.items.forEach(function (n) { say(n[0] + ', ' + n[1]); });
+      if (t === 'decide') c.items.forEach(function (d, k) { say(ordinal(k) + ' 정할 것, ' + d.q); say('선택지는 ' + d.options); say('권고는 ' + d.rec + ', ' + d.why); });
+      if (t === 'cast') c.ids.forEach(function (id) { var p = castOf(id); say(bare(p.name) + ', ' + (p.role || '')); });
+      if (t === 'scene') arr(c.pic).forEach(function (p) { if (SAY_PIC[p.type]) SAY_PIC[p.type](p, say); });
+      arr(c.body).forEach(say);
+      if (c.remember) say('기억할 것, ' + c.remember);
+      if (c.tip) say('요령, ' + c.tip);
+      if (c.ban) say('이 말은 금지, ' + c.ban);
+      say(c.teaser);
+      say(c.note);
+      return out;
+    }
+
+    var TTS = { on: false, playing: false, ref: null, queue: [], pos: 0, gen: 0, timer: 0, dog: 0, voice: null, wake: null, heard: false, cut: false, rate: 1 };
+    var RATES = [1, 1.2, 1.4, 1.6, 0.8];
+    var MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+    var SVG_EAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/></svg>';
+    var SVG_STOP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>';
+    var SVG_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.3"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3"/></svg>';
+    var SVG_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+    try { var savedRate = +localStorage.getItem('story:tts-rate'); if (RATES.indexOf(savedRate) >= 0) TTS.rate = savedRate; } catch (e) {}
+    var listenBtn = null, playBtn = null, rateBtn = null, pocketBtn = null, pocketEl = null;
+
+    function speakable() { return 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function'; }
+    function pickVoice() {
+      var list = speechSynthesis.getVoices().filter(function (v) { return /^ko/i.test(v.lang); });
+      function score(v) {
+        var n = v.name, s = 0;
+        if (/Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Albert|Bahh|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Junior|Kathy|Ralph|Fred/i.test(n)) s -= 100;
+        if (/premium|프리미엄/i.test(n)) s += 40;
+        if (/enhanced|향상|고음질/i.test(n)) s += 30;
+        if (/natural|neural|online/i.test(n)) s += 25;
+        if (/google/i.test(n)) s += 20;
+        if (/yuna|유나|sora|소라|minsu|민수|jian|지안|suhyun|수현|seoyeon|서연/i.test(n)) s += 10;
+        if (v['default']) s += 2;
+        return s;
+      }
+      list.sort(function (a, b) { return score(b) - score(a); });
+      return list[0] || null;
+    }
+    function wakeOn() {
+      if (TTS.wake || !navigator.wakeLock || document.hidden) return;
+      try {
+        navigator.wakeLock.request('screen').then(function (l) {
+          if (!TTS.on || !TTS.playing) { l.release(); return; }
+          TTS.wake = l;
+          l.addEventListener('release', function () { if (TTS.wake === l) TTS.wake = null; });
+        }, function () {});
+      } catch (e) {}
+    }
+    function wakeOff() { var l = TTS.wake; TTS.wake = null; if (l) l.release().catch(function () {}); }
+    function hush() { TTS.gen++; clearTimeout(TTS.timer); clearInterval(TTS.dog); if (speakable() && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); }
+
+    function ttsNext() {
+      clearTimeout(TTS.timer); clearInterval(TTS.dog);
+      if (!TTS.on || !TTS.playing) return;
+      var gen = ++TTS.gen;
+      if (MOBILE && document.hidden) { TTS.cut = true; return; }
+      var item = TTS.queue[TTS.pos];
+      if (item == null) { TTS.timer = setTimeout(function () { if (gen === TTS.gen) ttsTurn(); }, 450); return; }
+      if (item.pause) { TTS.timer = setTimeout(function () { if (gen === TTS.gen) { TTS.pos++; ttsNext(); } }, item.pause / TTS.rate); return; }
+      var u = new SpeechSynthesisUtterance(item);
+      var t0 = Date.now(), began = false;
+      u.lang = 'ko-KR';
+      u.rate = TTS.rate;
+      if (TTS.voice) u.voice = TTS.voice;
+      u.onstart = function () { began = true; TTS.heard = true; TTS.fails = 0; };
+      u.onend = function () {
+        if (gen !== TTS.gen) return;
+        if (MOBILE && document.hidden) { TTS.cut = true; return; }
+        TTS.pos++; ttsNext();
+      };
+      u.onerror = function (e) {
+        if (gen !== TTS.gen) return;
+        if (e.error === 'interrupted' || e.error === 'canceled') { TTS.cut = true; return; }
+        if (e.error === 'not-allowed') { ttsStop(); toast('화면을 한 번 누른 뒤 다시 눌러 주세요.', 2600); return; }
+        TTS.fails = (TTS.fails || 0) + 1;
+        if (TTS.fails >= 3) { ttsStop(); toast('소리 읽기가 자꾸 끊겨요. 잠시 뒤 다시 눌러 주세요.', 3000); return; }
+        if (TTS.voice) TTS.voice = null; else TTS.pos++;
+        ttsNext();
+      };
+      TTS.utt = u;
+      if (speechSynthesis.paused) speechSynthesis.resume();
+      speechSynthesis.speak(u);
+      TTS.dog = setInterval(function () {
+        if (gen !== TTS.gen) { clearInterval(TTS.dog); return; }
+        if (document.hidden || speechSynthesis.speaking || speechSynthesis.pending) return;
+        var age = Date.now() - t0;
+        if (!began && !TTS.heard) {
+          if (age > 6000) { ttsStop(); toast('이 브라우저는 소리 읽기가 안 돼요.', 3200); }
+          return;
+        }
+        if (age > 1500 && !TTS.cut) { TTS.pos++; ttsNext(); }
+      }, 1000);
+    }
+    function ttsTurn() {
+      if (!TTS.on) return;
+      if (cur >= N - 1) { ttsStop(); toast('끝까지 다 들었어요.', 2400); return; }
+      var before = cur;
+      next();
+      if (cur === before) ttsStop();
+    }
+    function ttsLoad(x) { TTS.ref = x.ref; TTS.queue = script(x); TTS.pos = 0; }
+    function ttsFollow(x) {
+      if (!TTS || !TTS.on || x.ref === TTS.ref) return;
+      hush();
+      ttsLoad(x);
+      paintPocket();
+      if (!TTS.playing) return;
+      var gen = TTS.gen;
+      TTS.timer = setTimeout(function () { if (gen === TTS.gen) ttsNext(); }, 150);
+    }
+    function ttsPlay() {
+      TTS.playing = true; TTS.cut = false;
+      wakeOn();
+      if (!TTS.queue.length || TTS.ref !== cards[cur].ref) ttsLoad(cards[cur]);
+      paintListen();
+      ttsNext();
+    }
+    function ttsPause() { TTS.playing = false; hush(); wakeOff(); paintListen(); }
+    function ttsStart() {
+      if (!speakable()) { toast('이 브라우저는 소리 읽기가 안 돼요.', 3000); return; }
+      TTS.on = true; TTS.voice = pickVoice(); TTS.queue = []; TTS.ref = null;
+      hush();
+      app.classList.add('is-listening');
+      ttsPlay();
+      paintTop(cards[cur]);
+    }
+    function ttsStop() {
+      TTS.on = false; TTS.playing = false;
+      hush(); wakeOff(); pocket(false);
+      app.classList.remove('is-listening');
+      paintListen();
+      if (cur >= 0 && cards[cur]) paintTop(cards[cur]);
+    }
+    function ttsRate() {
+      TTS.rate = RATES[(RATES.indexOf(TTS.rate) + 1) % RATES.length];
+      try { localStorage.setItem('story:tts-rate', String(TTS.rate)); } catch (e) {}
+      paintListen();
+      if (TTS.playing) { hush(); ttsNext(); }
+    }
+    function rateLabel() { return (TTS.rate === 1 ? '1.0' : String(TTS.rate)) + '배'; }
+    function paintListen() {
+      if (!listenBtn) return;
+      listenBtn.innerHTML = TTS.on ? (TTS.playing ? '<i class="pulse" aria-hidden="true"></i>' : '') + SVG_STOP + '그만' : SVG_EAR + '듣기';
+      listenBtn.classList.toggle('on', TTS.on);
+      listenBtn.setAttribute('aria-label', TTS.on ? '읽어 주기 그만' : '이 판을 소리로 듣기');
+      playBtn.innerHTML = TTS.playing ? SVG_PAUSE + '멈춤' : SVG_PLAY + '이어 듣기';
+      rateBtn.textContent = rateLabel();
+      rateBtn.setAttribute('aria-label', '읽는 빠르기 ' + rateLabel());
+      paintPocket();
+    }
+    function paintPocket() {
+      if (!pocketEl || pocketEl.hidden || cur < 0 || !cards[cur]) return;
+      var x = cards[cur], ch = D.chapters[x.ci];
+      pocketEl.querySelector('.pk-where').textContent = (ch.no ? ch.no + ' · ' : '') + ch.title + ' · ' + (x.isAns ? '물어본 것의 답' : (x.k + 1) + '/' + x.n);
+      pocketEl.querySelector('.pk-state').textContent = TTS.playing ? '읽는 중이에요' : '멈춰 있어요';
+    }
+    function pocket(on) {
+      if (!pocketEl) return;
+      pocketEl.hidden = !on;
+      paintPocket();
+    }
+    function setupListen() {
+      if (allMode || !speakable()) return;
+      var menuBtn = document.getElementById('menu');
+      listenBtn = document.createElement('button');
+      listenBtn.type = 'button'; listenBtn.className = 'listen'; listenBtn.id = 'listen';
+      menuBtn.parentNode.insertBefore(listenBtn, menuBtn);
+      pocketBtn = document.createElement('button');
+      pocketBtn.type = 'button'; pocketBtn.className = 'pocketbtn'; pocketBtn.id = 'pocketbtn';
+      pocketBtn.innerHTML = ICON.lock + '잠금';
+      pocketBtn.setAttribute('aria-label', '주머니에 넣어도 안 눌리게 화면 잠그기');
+      listenBtn.parentNode.insertBefore(pocketBtn, listenBtn);
+      playBtn = document.createElement('button');
+      playBtn.type = 'button'; playBtn.className = 'ttsplay'; playBtn.id = 'ttsplay';
+      rateBtn = document.createElement('button');
+      rateBtn.type = 'button'; rateBtn.className = 'ttsrate'; rateBtn.id = 'ttsrate';
+      navEl.insertBefore(playBtn, nextBtn);
+      navEl.insertBefore(rateBtn, nextBtn);
+      pocketEl = document.createElement('div');
+      pocketEl.className = 'pocket'; pocketEl.hidden = true;
+      pocketEl.innerHTML = '<div class="pk-in"><b class="pk-state"></b><span class="pk-where"></span><button type="button" class="pk-open"><i></i><span>길게 눌러 풀기</span></button><small>화면이 켜져 있어야 계속 읽어요. 이 화면에서는 눌러도 아무것도 바뀌지 않아요.</small></div>';
+      app.appendChild(pocketEl);
+      listenBtn.addEventListener('click', function () { if (TTS.on) ttsStop(); else ttsStart(); });
+      playBtn.addEventListener('click', function () { if (TTS.playing) ttsPause(); else ttsPlay(); });
+      rateBtn.addEventListener('click', ttsRate);
+      pocketBtn.addEventListener('click', function () { pocket(true); });
+      var open = pocketEl.querySelector('.pk-open'), holdTimer = 0;
+      function release() { clearTimeout(holdTimer); open.classList.remove('hold'); }
+      open.addEventListener('pointerdown', function (e) { e.preventDefault(); open.classList.add('hold'); holdTimer = setTimeout(function () { release(); pocket(false); }, 900); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { open.addEventListener(n, release); });
+      pocketEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', function () { if (TTS.on) TTS.voice = pickVoice(); });
+      document.addEventListener('visibilitychange', function () {
+        if (!TTS.on || document.hidden || !TTS.playing) return;
+        wakeOn();
+        if (TTS.cut || !(speechSynthesis.speaking || speechSynthesis.pending)) { TTS.cut = false; hush(); ttsNext(); }
+      });
+      document.addEventListener('keydown', function (e) {
+        if (!TTS.on || e.key !== ' ' || (e.target && /^(INPUT|TEXTAREA|BUTTON|A|SELECT)$/i.test(e.target.tagName))) return;
+        e.preventDefault();
+        if (TTS.playing) ttsPause(); else ttsPlay();
+      });
+      window.addEventListener('pagehide', function () { if (TTS.on) hush(); });
+      paintListen();
+    }
+    setupListen();
 
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { hintCheck(); });
     if (allMode) renderAll();
