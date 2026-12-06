@@ -645,6 +645,7 @@
     function hintCheck() {
       if (allMode) { hint.classList.remove('on'); return; }
       hint.style.bottom = (navEl.offsetHeight + 10) + 'px';
+      if (micBtn) { micBtn.style.bottom = (navEl.offsetHeight + 16) + 'px'; micPanel.style.bottom = (navEl.offsetHeight + 36 + (micBtn.offsetHeight || 58)) + 'px'; }
       var more = stage.scrollHeight - stage.clientHeight - stage.scrollTop > 12;
       hint.classList.toggle('on', more);
     }
@@ -703,8 +704,11 @@
     document.getElementById('restart').addEventListener('click', function () { closeSheet(); go(1, 1); });
 
     var qin = qsheet.querySelector('.qs');
-    var qview = null;
-    function closeQ() { qsheet.hidden = true; qview = null; }
+    var qview = null, qAt = null, qNote = '';
+    function closeQ() {
+      qsheet.hidden = true; qview = null; qAt = null; qNote = '';
+      if (MIC.hand) { MIC.hand = false; micBack(''); }
+    }
     qsheet.addEventListener('click', function (e) { if (e.target === qsheet) closeQ(); });
 
     function chip(q) {
@@ -731,15 +735,16 @@
       return '';
     }
 
-    function openCardQ() {
+    function openCardQ(at, note) {
       if (cur < 0) return;
-      var x = cards[cur];
+      var x = at || cards[cur];
       var anchor = cards[byRef[anchorOf(x)]] || x;
-      qview = 'card';
+      qview = 'card'; qAt = anchor; qNote = note || '';
       var mine = allQuestions().filter(function (q) { return q.card_ref === anchor.ref; });
       var h = '<div class="sh-head"><b>이 장에 질문</b><button type="button" data-close="1">닫기</button></div>';
       h += '<div class="qs-ctx">' + esc(labelOf(anchor)) + (titleOf(anchor) ? ' · ' + esc(titleOf(anchor)) : '') + '</div>';
       if (mine.length) h += mine.map(function (q) { return item(q, {}); }).join('');
+      if (qNote) h += '<div class="qs-note warn">' + esc(qNote) + '</div>';
       h += '<textarea id="qtext" rows="3" maxlength="2000" placeholder="궁금한 것을 적어 두세요. 다 읽고 한 번에 물어볼 수 있어요."></textarea>';
       h += '<div class="btns"><button type="button" class="btn primary qa" id="qsave">모아 두기</button></div>';
       var d = drafts().length;
@@ -749,7 +754,7 @@
       bindQ(anchor);
       qsheet.hidden = false;
       var ta = document.getElementById('qtext');
-      if (ta && !('ontouchstart' in window)) ta.focus();
+      if (ta && (qNote || !('ontouchstart' in window))) ta.focus();
     }
 
     function openInbox() {
@@ -834,7 +839,7 @@
     function reopen() {
       var ta = document.getElementById('qtext');
       var keep = ta ? ta.value : '';
-      if (qview === 'inbox') openInbox(); else if (qview === 'card') openCardQ();
+      if (qview === 'inbox') openInbox(); else if (qview === 'card') openCardQ(qAt, qNote);
       var nt = document.getElementById('qtext');
       if (nt && keep) nt.value = keep;
       paintQ();
@@ -852,6 +857,7 @@
       var news = newAnswers().length;
       qboxBtn.innerHTML = '질문함' + (news ? '<i class="dot new">' + news + '</i>' : (d ? '<i class="dot">' + d + '</i>' : ''));
       qboxBtn.setAttribute('aria-label', '질문함' + (d ? ', 모아 둔 질문 ' + d + '개' : '') + (news ? ', 새 답 ' + news + '개' : ''));
+      paintMic();
     }
 
     function server() { return QA.status === 'ok'; }
@@ -946,7 +952,7 @@
       }, 20000);
     }
     if (QA.on) {
-      askBtn.addEventListener('click', openCardQ);
+      askBtn.addEventListener('click', function () { openCardQ(); });
       qboxBtn.addEventListener('click', openInbox);
       document.addEventListener('visibilitychange', function () {
         if (document.hidden) return;
@@ -1070,13 +1076,15 @@
       return out;
     }
 
-    var TTS = { on: false, playing: false, ref: null, queue: [], pos: 0, gen: 0, timer: 0, dog: 0, voice: null, wake: null, heard: false, cut: false, rate: 1 };
+    var TTS = { on: false, playing: false, ref: null, queue: [], pos: 0, gen: 0, timer: 0, dog: 0, voice: null, wake: null, heard: false, cut: false, rate: 1, hold: false, auto: false, turnAt: 0, prevRef: null };
     var RATES = [1, 1.2, 1.4, 1.6, 0.8];
     var MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
     var SVG_EAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/></svg>';
     var SVG_STOP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>';
     var SVG_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.3"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3"/></svg>';
     var SVG_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+    var SVG_MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/></svg>';
+    var SVG_DONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l4.8 4.8L19.5 7"/></svg>';
     try { var savedRate = +localStorage.getItem('story:tts-rate'); if (RATES.indexOf(savedRate) >= 0) TTS.rate = savedRate; } catch (e) {}
     var listenBtn = null, playBtn = null, rateBtn = null, pocketBtn = null, pocketEl = null;
 
@@ -1112,7 +1120,7 @@
 
     function ttsNext() {
       clearTimeout(TTS.timer); clearInterval(TTS.dog);
-      if (!TTS.on || !TTS.playing) return;
+      if (!TTS.on || !TTS.playing || TTS.hold) return;
       var gen = ++TTS.gen;
       if (MOBILE && document.hidden) { TTS.cut = true; return; }
       var item = TTS.queue[TTS.pos];
@@ -1156,12 +1164,20 @@
       if (!TTS.on) return;
       if (cur >= N - 1) { ttsStop(); toast('끝까지 다 들었어요.', 2400); return; }
       var before = cur;
+      TTS.auto = true;
       next();
+      TTS.auto = false;
       if (cur === before) ttsStop();
     }
-    function ttsLoad(x) { TTS.ref = x.ref; TTS.queue = script(x); TTS.pos = 0; }
+    function ttsLoad(x) {
+      TTS.ref = x.ref; TTS.queue = script(x); TTS.pos = 0;
+      var d = QA.on && x.i === N - 1 ? drafts().length : 0;
+      if (d) put(TTS.queue, '모아 둔 질문이 ' + d + '개 있어요. 질문함에서 물어보기를 누르면 AI가 한 번에 답해요.');
+    }
     function ttsFollow(x) {
       if (!TTS || !TTS.on || x.ref === TTS.ref) return;
+      TTS.prevRef = TTS.auto ? TTS.ref : null;
+      TTS.turnAt = TTS.auto ? Date.now() : 0;
       hush();
       ttsLoad(x);
       paintPocket();
@@ -1187,6 +1203,7 @@
     }
     function ttsStop() {
       TTS.on = false; TTS.playing = false;
+      micCancel();
       hush(); wakeOff(); pocket(false);
       app.classList.remove('is-listening');
       paintListen();
@@ -1219,6 +1236,7 @@
       if (!pocketEl) return;
       pocketEl.hidden = !on;
       paintPocket();
+      micMove();
     }
     function setupListen() {
       if (allMode || !speakable()) return;
@@ -1239,16 +1257,13 @@
       navEl.insertBefore(rateBtn, nextBtn);
       pocketEl = document.createElement('div');
       pocketEl.className = 'pocket'; pocketEl.hidden = true;
-      pocketEl.innerHTML = '<div class="pk-in"><b class="pk-state"></b><span class="pk-where"></span><button type="button" class="pk-open"><i></i><span>길게 눌러 풀기</span></button><small>화면이 켜져 있어야 계속 읽어요. 이 화면에서는 눌러도 아무것도 바뀌지 않아요.</small></div>';
+      pocketEl.innerHTML = '<div class="pk-in"><b class="pk-state"></b><span class="pk-where"></span><button type="button" class="pk-open"><i></i><span>길게 눌러 풀기</span></button><small>화면이 켜져 있어야 계속 읽어요.<br>짧게 눌러서는 아무것도 바뀌지 않아요.</small></div>';
       app.appendChild(pocketEl);
       listenBtn.addEventListener('click', function () { if (TTS.on) ttsStop(); else ttsStart(); });
       playBtn.addEventListener('click', function () { if (TTS.playing) ttsPause(); else ttsPlay(); });
       rateBtn.addEventListener('click', ttsRate);
       pocketBtn.addEventListener('click', function () { pocket(true); });
-      var open = pocketEl.querySelector('.pk-open'), holdTimer = 0;
-      function release() { clearTimeout(holdTimer); open.classList.remove('hold'); }
-      open.addEventListener('pointerdown', function (e) { e.preventDefault(); open.classList.add('hold'); holdTimer = setTimeout(function () { release(); pocket(false); }, 900); });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { open.addEventListener(n, release); });
+      longPress(pocketEl.querySelector('.pk-open'), function () { pocket(false); });
       pocketEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', function () { if (TTS.on) TTS.voice = pickVoice(); });
       document.addEventListener('visibilitychange', function () {
@@ -1257,14 +1272,243 @@
         if (TTS.cut || !(speechSynthesis.speaking || speechSynthesis.pending)) { TTS.cut = false; hush(); ttsNext(); }
       });
       document.addEventListener('keydown', function (e) {
-        if (!TTS.on || e.key !== ' ' || (e.target && /^(INPUT|TEXTAREA|BUTTON|A|SELECT)$/i.test(e.target.tagName))) return;
+        if (!TTS.on || TTS.hold || e.key !== ' ' || (e.target && /^(INPUT|TEXTAREA|BUTTON|A|SELECT)$/i.test(e.target.tagName))) return;
         e.preventDefault();
         if (TTS.playing) ttsPause(); else ttsPlay();
       });
-      window.addEventListener('pagehide', function () { if (TTS.on) hush(); });
+      window.addEventListener('pagehide', function () { if (MIC.sess) micCancel(); if (TTS.on) hush(); });
       paintListen();
     }
+    function longPress(el, fn, onUp) {
+      var t = 0, armed = false;
+      function release() { clearTimeout(t); el.classList.remove('hold'); el.classList.remove('armed'); }
+      el.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); armed = false; el.classList.add('hold');
+        t = setTimeout(function () { if (onUp) { armed = true; el.classList.add('armed'); } else { release(); fn(); } }, 900);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) {
+        el.addEventListener(n, function (e) { var go = armed && e.type === 'pointerup'; armed = false; release(); if (go) fn(); });
+      });
+    }
     setupListen();
+
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    var MIC = { on: false, sess: null, anchor: null, text: '', saved: null, hide: 0, hand: false, state: '', m: null };
+    var micBtn = null, micPanel = null, micPocket = null;
+    var MIC_ERR = {
+      'not-allowed': ['마이크를 쓸 수 없어요', '주소창 왼쪽의 사이트 설정에서 마이크를 허용해 주세요. 아이폰은 받아쓰기도 켜져 있어야 해요.', 1],
+      'service-not-allowed': ['마이크를 쓸 수 없어요', '주소창 왼쪽의 사이트 설정에서 마이크를 허용해 주세요. 아이폰은 받아쓰기도 켜져 있어야 해요.', 1],
+      'audio-capture': ['마이크를 찾을 수 없어요', '휴대폰 마이크나 이어폰 마이크가 연결돼 있는지 봐 주세요.', 1],
+      'language-not-supported': ['이 브라우저는 한국어 받아쓰기가 안 돼요', '크롬으로 열면 말로 남길 수 있어요.', 1],
+      'network': ['인터넷 연결이 필요해요', '말을 글로 바꿀 때 인터넷을 써요. 연결되면 다시 눌러 주세요.', 0],
+      'aborted': ['받아쓰기가 멈췄어요', '다시 누르고 말해 주세요.', 0]
+    };
+
+    function heard(list) {
+      var out = '';
+      for (var i = 0; i < list.length; i++) {
+        var t = String((list[i][0] && list[i][0].transcript) || '').trim();
+        if (!t) continue;
+        var a = out.replace(/\s+/g, ''), b = t.replace(/\s+/g, '');
+        if (!a || b.indexOf(a) === 0) out = t;
+        else if (a.indexOf(b) < 0) out += ' ' + t;
+      }
+      return out.replace(/\s+/g, ' ').trim();
+    }
+    function hear(on) {
+      var rec = null, text = '', err = '', done = false, idle = 0, cap = 0, quit = 0;
+      function end() {
+        if (done) return;
+        done = true; clearTimeout(idle); clearTimeout(cap); clearTimeout(quit);
+        on.done(text, err);
+      }
+      function halt() {
+        clearTimeout(idle);
+        try { rec.stop(); } catch (e) {}
+        clearTimeout(quit); quit = setTimeout(end, 2500);
+      }
+      function arm() { clearTimeout(idle); idle = setTimeout(halt, text ? 2600 : 9000); }
+      try {
+        rec = new SR();
+        rec.lang = 'ko-KR'; rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 1;
+        rec.onresult = function (e) { var t = heard(e.results); if (t && t !== text) { text = t; on.text(text); } arm(); };
+        rec.onerror = function (e) { err = (e && e.error) || 'error'; };
+        rec.onend = end;
+        rec.start();
+      } catch (e) {
+        err = err || 'start';
+        setTimeout(end, 0);
+        return { stop: function () {}, cancel: function () { done = true; } };
+      }
+      arm();
+      cap = setTimeout(halt, 40000);
+      return {
+        stop: halt,
+        cancel: function () { done = true; clearTimeout(idle); clearTimeout(cap); clearTimeout(quit); try { rec.abort(); } catch (e) {} }
+      };
+    }
+
+    function micTarget() {
+      var x = cards[cur];
+      if (TTS.prevRef && byRef[TTS.prevRef] != null && Date.now() - TTS.turnAt < 4000) x = cards[byRef[TTS.prevRef]];
+      return cards[byRef[anchorOf(x)]] || x;
+    }
+    function micWhere(a) { return labelOf(a) + (titleOf(a) ? ' · ' + titleOf(a) : ''); }
+    function micStart() {
+      if (MIC.on || MIC.hand || cur < 0) return;
+      if (!SR) { micByHand(null, '이 브라우저는 말로 남기기가 안 돼요. 키보드의 마이크 단추를 누르고 말하면 글로 적혀요.'); return; }
+      clearTimeout(MIC.hide);
+      MIC.on = true; MIC.text = ''; MIC.saved = null; MIC.anchor = micTarget();
+      TTS.hold = true; hush();
+      micShow('listen');
+      MIC.sess = hear({ text: function (t) { MIC.text = t; micShow('listen'); }, done: micHeard });
+      paintMic();
+    }
+    function micHeard(text, err) {
+      MIC.sess = null;
+      text = String(text || '').replace(/\s+/g, ' ').trim();
+      if (text.replace(/\s+/g, '').length < 2) { MIC.on = false; micFail(err); return; }
+      MIC.text = text;
+      micShow('saving');
+      var anchor = MIC.anchor;
+      addQuestion(anchor, text).then(function (where) {
+        MIC.on = false;
+        var mine = allQuestions().filter(function (q) { return q.mine !== false && q.status === 'draft' && q.card_ref === anchor.ref && q.body === text; });
+        MIC.saved = mine.length ? mine[mine.length - 1].id : null;
+        micShow(where === 'local' ? 'local' : 'saved');
+        paintQ();
+        micBack('질문 남겼어요.');
+        MIC.hide = setTimeout(micHide, 6000);
+      });
+    }
+    function micFail(err) {
+      var m = MIC_ERR[err] || ['못 알아들었어요', '다시 누르고 말해 주세요.', 0];
+      micShow('fail', m);
+      micBack(m[0] + '.');
+      MIC.hide = setTimeout(micHide, 6000);
+    }
+    function micBack(say) {
+      TTS.hold = false;
+      if (!TTS.on || !TTS.playing) return;
+      if (say) TTS.queue.splice(TTS.pos, 0, say);
+      hush();
+      var gen = TTS.gen;
+      TTS.timer = setTimeout(function () { if (gen === TTS.gen) ttsNext(); }, 350);
+    }
+    function micCancel() {
+      if (MIC.sess) { MIC.sess.cancel(); MIC.sess = null; }
+      var was = MIC.on;
+      MIC.on = false;
+      micHide();
+      if (was) micBack('');
+    }
+    function micHide() {
+      clearTimeout(MIC.hide);
+      if (!micPanel) return;
+      micPanel.hidden = true;
+      if (micPocket) micPocket.hidden = true;
+      app.classList.remove('mic-open');
+      paintMic();
+    }
+    function micMove() {
+      if (!micPanel || (micPanel.hidden && (!micPocket || micPocket.hidden))) return;
+      if (MIC.on) micShow(MIC.state, MIC.m); else micHide();
+    }
+    function micByHand(at, note) {
+      micHide();
+      MIC.hand = true; TTS.hold = true; hush();
+      openCardQ(at || micTarget(), note);
+    }
+    function micShow(state, m) {
+      if (!micPanel) return;
+      clearTimeout(MIC.hide);
+      MIC.state = state; MIC.m = m;
+      var pk = micPocket && !pocketEl.hidden;
+      if (!pk && state === 'listen' && MIC.text && !micPanel.hidden && micPanel.classList.contains('is-listen')) {
+        micPanel.querySelector('.mp-top b').textContent = '듣고 있어요';
+        var tx = micPanel.querySelector('.mp-text');
+        tx.textContent = MIC.text; tx.classList.remove('empty');
+        return;
+      }
+      var a = MIC.anchor, head, body = MIC.text, xs = [], main = null, note = '', where = a ? micWhere(a) : '';
+      var after = (MIC.saved != null ? [['undo', '지우기']] : []).concat([['close', '닫기']]);
+      var just = a && cur >= 0 && anchorOf(a) !== anchorOf(cards[cur]) ? '방금 다 들은 ' : '';
+      var lead = '남길 곳 · ' + just;
+      if (state === 'listen') { head = MIC.text ? '듣고 있어요' : '말씀하세요'; body = MIC.text || '질문을 말하면 여기에 글로 적혀요. 다 말하면 빨간 체크 단추를 누르거나 잠깐 쉬세요.'; xs = [['cancel', '취소']]; where = lead + where; }
+      else if (state === 'saving') { head = '남기는 중…'; where = lead + where; }
+      else if (state === 'saved') { head = '질문 남겼어요'; xs = after; where = just + where; note = drafts().length > 1 ? '' : '다 듣고 질문함에서 물어보기를 누르면 AI가 한 번에 답해요.'; }
+      else if (state === 'local') { head = '이 기기에 모아 뒀어요'; xs = after; where = just + where; note = QA.status === 'guest' ? '대시보드에 로그인하고 돌아오면 서버로 옮겨지고 물어볼 수 있어요.' : (QA.status === 'error' ? '서버에 연결되면 저절로 옮겨져요.' : (QA.status === 'denied' ? (QA.msg || '이 판의 질문함은 쓸 수 없는 계정이에요.') : '')); }
+      else if (state === 'undone') { head = '지웠어요'; }
+      else { head = m[0]; body = m[1]; xs = [['close', '닫기']]; main = m[2] ? ['type', '글로 남기기'] : null; where = ''; }
+      if (pk) {
+        micPanel.hidden = true;
+        app.classList.remove('mic-open');
+        if (state === 'listen' && !MIC.text) body = '다 말하고 잠깐 쉬면 남겨요.';
+        else if (state !== 'fail' && body.length > 60) body = '…' + body.slice(-58);
+        micPocket.className = 'pk-q is-' + state;
+        micPocket.innerHTML = '<b><i class="mp-ic" aria-hidden="true"></i>' + esc(head) + '</b>' + (body ? '<span>' + esc(body) + '</span>' : '');
+        micPocket.hidden = false;
+        paintMic();
+        return;
+      }
+      if (micPocket) micPocket.hidden = true;
+      var h = '<div class="mp-top"><i class="mp-ic" aria-hidden="true"></i><b>' + esc(head) + '</b>' + xs.map(function (x) { return '<button type="button" class="mp-x" data-mp="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+      h += '<p class="mp-text' + (state === 'listen' && !MIC.text ? ' empty' : '') + '">' + esc(body) + '</p>';
+      if (where) h += '<small class="mp-where">' + esc(where) + '</small>';
+      if (note) h += '<small class="mp-note">' + esc(note) + '</small>';
+      if (main) h += '<button type="button" class="mp-main" data-mp="' + main[0] + '">' + main[1] + '</button>';
+      micPanel.className = 'micpanel is-' + state;
+      micPanel.innerHTML = h;
+      micPanel.hidden = false;
+      app.classList.add('mic-open');
+      paintMic();
+      hintCheck();
+    }
+    function paintMic() {
+      if (!micBtn) return;
+      var d = drafts().length;
+      micBtn.classList.toggle('rec', !!MIC.sess);
+      micBtn.disabled = MIC.on && !MIC.sess;
+      micBtn.innerHTML = (MIC.sess ? SVG_DONE : SVG_MIC) + (d && !MIC.sess ? '<i class="dot">' + d + '</i>' : '');
+      micBtn.setAttribute('aria-label', MIC.sess ? '다 말했어요, 질문 남기기' : '말로 질문 남기기' + (d ? ', 모아 둔 질문 ' + d + '개' : ''));
+    }
+    function micAct(act) {
+      if (act === 'cancel') micCancel();
+      else if (act === 'close') micHide();
+      else if (act === 'type') { var at = MIC.anchor; micHide(); micByHand(at, '키보드의 마이크 단추를 누르고 말해도 글로 적혀요.'); }
+      else if (act === 'undo' && MIC.saved != null) {
+        var id = MIC.saved;
+        MIC.saved = null;
+        removeQuestion(id).then(function () { paintQ(); micShow('undone'); MIC.hide = setTimeout(micHide, 1500); });
+      }
+    }
+    function setupMic() {
+      if (!QA.on || !listenBtn) return;
+      micBtn = document.createElement('button');
+      micBtn.type = 'button'; micBtn.className = 'micfab'; micBtn.id = 'micfab';
+      app.appendChild(micBtn);
+      micPanel = document.createElement('div');
+      micPanel.className = 'micpanel'; micPanel.id = 'micpanel'; micPanel.hidden = true;
+      micPanel.setAttribute('role', 'status'); micPanel.setAttribute('aria-live', 'polite');
+      app.appendChild(micPanel);
+      app.classList.add('has-mic');
+      micBtn.addEventListener('click', function () { if (MIC.sess) MIC.sess.stop(); else micStart(); });
+      micPanel.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-mp]'); if (b) micAct(b.getAttribute('data-mp')); });
+      if (SR && pocketEl) {
+        var pm = document.createElement('button');
+        pm.type = 'button'; pm.className = 'pk-open pk-mic';
+        pm.innerHTML = '<i></i><span>' + SVG_MIC + '<span class="pk-l">길게 눌러 말로 질문</span><span class="pk-r">손을 떼면 말하기 시작</span></span>';
+        pocketEl.querySelector('.pk-in').insertBefore(pm, pocketEl.querySelector('.pk-open'));
+        micPocket = document.createElement('div');
+        micPocket.className = 'pk-q'; micPocket.hidden = true;
+        micPocket.setAttribute('role', 'status'); micPocket.setAttribute('aria-live', 'polite');
+        pocketEl.querySelector('.pk-in').insertBefore(micPocket, pm);
+        longPress(pm, micStart, true);
+      }
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && MIC.on) micCancel(); });
+      paintQ();
+    }
+    setupMic();
 
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { hintCheck(); });
     if (allMode) renderAll();

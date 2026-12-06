@@ -499,3 +499,39 @@ body{text-wrap:pretty}.title,.q,.start-hero h1,.chhead b{text-wrap:balance}
 .pk-open.hold i{width:100%;transition:width .9s linear}
 .pk-in small{font-size:12.5px;line-height:1.55;color:#5C636A;max-width:250px}
 @media (prefers-reduced-motion:reduce){.listen .pulse{animation:none}.pk-open.hold i{transition:none}}
+.micfab{display:none;position:absolute;right:16px;z-index:4;width:58px;height:58px;border:0;border-radius:50%;background:#D96C00;color:#fff;box-shadow:0 8px 20px rgba(217,108,0,.34),0 2px 6px rgba(25,31,40,.18);cursor:pointer;place-items:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.micfab svg{width:27px;height:27px}
+.micfab .dot{top:-2px;right:-2px;background:var(--ink)}
+.app.is-listening .micfab{display:grid}
+.micfab.rec{background:#E03131;animation:micring 1.3s ease-out infinite}
+.micfab:disabled{opacity:.55;cursor:default}
+@keyframes micring{0%{box-shadow:0 0 0 0 rgba(224,49,49,.5),0 2px 6px rgba(25,31,40,.18)}100%{box-shadow:0 0 0 10px rgba(224,49,49,0),0 2px 6px rgba(25,31,40,.18)}}
+.app.is-listening.has-mic .stage>.card{padding-bottom:86px}
+.micpanel{position:absolute;left:12px;right:12px;z-index:31;display:flex;flex-direction:column;gap:6px;background:#fff;border-radius:18px;padding:11px 14px 13px;box-shadow:0 6px 20px rgba(25,31,40,.16),0 0 0 1.5px #FFE08A}
+.micpanel[hidden]{display:none}
+.micpanel::before{content:"";position:absolute;left:-12px;right:-12px;bottom:100%;height:30px;background:linear-gradient(rgba(255,255,255,0),#fff 85%);pointer-events:none}
+.mp-top{display:flex;align-items:center;gap:8px;min-height:34px}
+.mp-top b{flex:1;min-width:0;font-size:15.5px;margin-left:2px}
+.mp-ic{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:#E03131;animation:ttspulse 1s ease-in-out infinite}
+.micpanel.is-saving .mp-ic,.pk-q.is-saving .mp-ic{background:#F59F00}
+.micpanel.is-saved .mp-ic,.micpanel.is-local .mp-ic,.micpanel.is-undone .mp-ic,.pk-q.is-saved .mp-ic,.pk-q.is-local .mp-ic{background:#0CA678;animation:none}
+.micpanel.is-fail .mp-ic,.pk-q.is-fail .mp-ic{background:#F59F00;animation:none}
+.mp-x{flex:0 0 auto;min-height:34px;border:0;background:var(--bg2);border-radius:9px;padding:6px 12px;font-size:13px;font-weight:800;color:var(--sub);cursor:pointer}
+.mp-text{margin:0;font-size:16px;line-height:1.55;font-weight:700;color:var(--ink);max-height:4.7em;overflow-y:auto;overflow-wrap:anywhere}
+.mp-text.empty{color:var(--mute);font-weight:600}
+.micpanel.is-fail .mp-text{font-size:14.5px;font-weight:600;color:var(--sub)}
+.mp-x[data-mp=undo]{color:#C92A2A}
+.mp-where{font-size:12.5px;line-height:1.45;font-weight:700;color:var(--sub);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.mp-note{font-size:12.5px;line-height:1.5;color:#7A5A00;background:#FFF9DB;border-radius:9px;padding:6px 9px}
+.mp-main{border:0;border-radius:12px;min-height:46px;margin-top:4px;background:#F59F00;color:#fff;font-size:15.5px;font-weight:800;cursor:pointer}
+.pk-mic{margin:16px 0 -4px;border-color:#4A3B12;color:#C9A227}
+.pk-mic svg{width:16px;height:16px;vertical-align:-3px;margin-right:6px}
+.pk-mic .pk-r,.pk-mic.armed .pk-l{display:none}
+.pk-mic.armed .pk-r{display:inline}
+.pk-mic.armed{border-color:#C9A227;color:#FFE8A3}
+.pk-q{position:absolute;top:16px;left:16px;right:16px;margin:0 auto;max-width:300px;display:grid;justify-items:center;gap:5px;padding:11px 14px;border-radius:14px;background:#141517;box-shadow:0 0 0 1.5px #343A40}
+.pk-q[hidden]{display:none}
+.pk-in .pk-q b{display:flex;align-items:center;gap:8px;font-size:15.5px;color:#CED4DA}
+.pk-q span{font-size:14.5px;line-height:1.5;color:#ADB5BD;max-height:4.5em;overflow:hidden;overflow-wrap:anywhere}
+@media (max-height:560px){.micfab{width:52px;height:52px}.micfab svg{width:24px;height:24px}.mp-text{font-size:15px}.mp-main{min-height:42px}}
+@media (prefers-reduced-motion:reduce){.mp-ic,.micfab.rec{animation:none}}
