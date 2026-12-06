@@ -1,0 +1,120 @@
+{
+ "name": "maek2_tour",
+ "url": "https://honest-family.com/showroom/maekjeok/2/index.html",
+ "viewport": [
+  1920,
+  1080
+ ],
+ "dpr": 1,
+ "mobile": false,
+ "fps": 60,
+ "pointer": "mouse",
+ "speed": 1,
+ "seed": 7,
+ "phase_ms": 8.333333333333334,
+ "prescroll": true,
+ "eager_images": true,
+ "load_retries": 4,
+ "hide_css": "[data-hf-cta],[data-hf-note]{display:none!important}",
+ "ready_js": "window.__nk && window.__nk.stats().W > 0",
+ "log_js": "(() => { const s = window.__nk ? window.__nk.stats() : null; const vh = innerHeight; const hid = [...document.querySelectorAll('.mo-ph:not(.mo-in),.mo-clip:not(.mo-in),.mo-heat:not(.mo-in)')].filter((e) => { const r = e.getBoundingClientRect(); if (r.height < 2) return false; const v = Math.min(r.bottom, vh * 0.92) - Math.max(r.top, 0); return v / r.height >= 0.5; }).length; return [s ? s.drawn : null, s ? s.opening : null, s && s.opened ? 1 : 0, hid]; })()",
+ "indicator": {
+  "size": 28,
+  "pressed_scale": 0.82,
+  "fade": 0.18
+ },
+ "steps": [
+  {
+   "do": "warmup",
+   "s": 4.6,
+   "label": "demo-burn"
+  },
+  {
+   "do": "mark",
+   "name": "start"
+  },
+  {
+   "do": "hold",
+   "s": 0.25,
+   "label": "hero"
+  },
+  {
+   "do": "move",
+   "space": "#nakhwa",
+   "from": [
+    0.3,
+    0.56
+   ],
+   "to": [
+    0.22,
+    0.38
+   ],
+   "s": 0.3,
+   "easing": "sine",
+   "label": "pointer-in"
+  },
+  {
+   "do": "drag",
+   "space": "#nakhwa",
+   "path": [
+    [
+     0.22,
+     0.38
+    ],
+    [
+     0.64,
+     0.42
+    ],
+    [
+     0.3,
+     0.5
+    ],
+    [
+     0.7,
+     0.54
+    ],
+    [
+     0.36,
+     0.61
+    ],
+    [
+     0.58,
+     0.63
+    ]
+   ],
+   "s": 2.2,
+   "timing": "segments",
+   "easing": "sine",
+   "label": "rub"
+  },
+  {
+   "do": "leave",
+   "s": 0.2,
+   "label": "pointer-out"
+  },
+  {
+   "do": "speed",
+   "to": 3,
+   "ramp": 0.4
+  },
+  {
+   "do": "hold",
+   "s": 0.9,
+   "label": "reveal"
+  },
+  {
+   "do": "mark",
+   "name": "revealed"
+  },
+  {
+   "do": "tour",
+   "to": {
+    "before": "#visit"
+   },
+   "px_s": 1250,
+   "ramp": 0.5,
+   "end_hold": 0.6,
+   "stops": []
+  }
+ ]
+}

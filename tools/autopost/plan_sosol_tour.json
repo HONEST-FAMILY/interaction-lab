@@ -1,0 +1,99 @@
+{
+ "name": "sosol_tour",
+ "url": "https://honest-family.com/showroom/pension-1/index.html",
+ "viewport": [
+  1920,
+  1080
+ ],
+ "dpr": 1,
+ "mobile": false,
+ "fps": 60,
+ "pointer": "mouse",
+ "speed": 3,
+ "seed": 7,
+ "phase_ms": 8.333333333333334,
+ "prescroll": true,
+ "eager_images": true,
+ "load_retries": 3,
+ "hide_css": "[data-hf-cta]{display:none!important}",
+ "ready_js": "document.querySelectorAll('.hero-slide').length >= 3 && document.querySelectorAll('.cal .d[data-k]').length > 20",
+ "log_js": "[document.querySelectorAll('.hero-tab.is-on').length ? [...document.querySelectorAll('.hero-tab')].findIndex(t => t.classList.contains('is-on')) : -1]",
+ "steps": [
+  {
+   "do": "warmup",
+   "s": 1.0,
+   "label": "boot"
+  },
+  {
+   "do": "mark",
+   "name": "start"
+  },
+  {
+   "do": "slides",
+   "selector": ".hero-frame",
+   "slides": ".hero-slide",
+   "min_s": 0.5,
+   "max_s": 6,
+   "settle": 0.25,
+   "every": 0.6,
+   "label": "hero"
+  },
+  {
+   "do": "tour",
+   "to": {
+    "before": "footer.ft"
+   },
+   "px_s": 1250,
+   "ramp": 0.5,
+   "end_hold": 0.5,
+   "stops": [
+    {
+     "selector": ".rail-clip",
+     "align": "center",
+     "watch": "slides",
+     "slides": ".rail .card",
+     "every": 0.35,
+     "settle": 0.2,
+     "max_s": 6,
+     "label": "rooms"
+    },
+    {
+     "selector": "#pick",
+     "align": "center",
+     "label": "pick",
+     "steps": [
+      {
+       "do": "tap",
+       "selector": ".opts .opt:nth-child(2)",
+       "approach": 0.18,
+       "press": 0.08,
+       "after": 0.3
+      }
+     ]
+    },
+    {
+     "selector": "#dates",
+     "align": "center",
+     "label": "dates",
+     "steps": [
+      {
+       "do": "tap",
+       "selector": ".cal .d[data-k='2026-12-18']",
+       "approach": 0.18,
+       "press": 0.08,
+       "after": 0.12,
+       "hide": false
+      },
+      {
+       "do": "tap",
+       "selector": ".cal .d[data-k='2026-12-20']",
+       "approach": 0.2,
+       "press": 0.08,
+       "after": 0.45
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

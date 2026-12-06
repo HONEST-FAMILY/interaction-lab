@@ -96,6 +96,65 @@ Plan file (JSON) for a new site
   Keep 60 fps scroll speed under ~25 px/frame and 30 fps under ~45 device px/frame for a calm look.
   Check timeline.json "pointer_on_time" (input delivered before the tick) and run smooth_check.py.
 
+Tour videos — one continuous glide, every slide shown (#2494, use this for new videos)
+------------------------------------------------------------------------------------
+  Why: the webfitter case films (webfitter.co.kr/works/dongsungbio) are recorded slowly (50 s, 24 fps) and the
+  case page plays them with video.playbackRate = 3, so the viewer sees the whole page in ~17 s: one constant-speed
+  scroll from the top to the footer, short waits only where a slider is turning, every slide and step shown.
+  Our old plans ("scroll_to smoothstep 1.4-1.8 s, hold 0.8-1.4 s" per section) were still frames for 40-87 % of
+  the video, stopped on half-empty screens and left sliders after one turn. A tour plan bakes the same idea into
+  a normal 60 fps file (blog, Naver, Instagram cannot set playbackRate):
+
+  plan keys
+    "speed": 3                 page clock runs 3x the video clock (timers, rAF, CSS/Web animations). Each video
+                               frame runs speed*1000/fps ms of page time as several ticks of "tick_ms" (16.67), so
+                               rAF loops that clamp dt (dt = min(dt, 1/30)) still advance at the right pace.
+                               At 1x a frame is one tick as before (old plans record the same frames) unless
+                               the plan sets "tick_ms". Warmup always runs at 1x. A step can carry its own "speed"; changes ramp over
+                               "speed_ramp" s (0.3). {"do":"speed","to":3,"ramp":0.4} changes it between steps.
+    "boost": 3, "boost_still": 0.35
+                               while gliding, if the picture has not changed for 4 frames (pinned/sticky section
+                               whose content is already settled, long empty band) the glide speeds up to 3x
+                               and drops back as soon as something moves. "boost": 1 turns it off.
+    "io_assist": true          on by default when the plan has a tour step (off for other plans, so they record
+                               the same frames). Chrome's IntersectionObserver never reports a target that is hidden
+                               by its own clip-path (photo wipes such as clip-path: inset(0 100% 0 0) on the observed
+                               box) — pages like maekjeok/2 then show those photos only after scrolling stops (their
+                               scroll-idle fallback), so a continuous glide passes them as blank boxes. With io_assist
+                               the recorder gives the page's observer callback the "entered" entry itself in the
+                               frame the box crosses the observer's threshold and rootMargin (once per target, only
+                               while it is clipped and the browser has not reported it). timeline.json frames carry
+                               "io": n when that happened.
+  steps
+    {"do":"tour","to":{"before":"footer"} | "end" | y,"px_s":1250,"ramp":0.5,"end_hold":0.6,"stops":[...]}
+        one glide from here to the end at px_s CSS px per video second with soft (half-cosine) starts/stops.
+        It stops only at "stops". Stop and end positions are re-measured every frame (aim), so sections that
+        move while you scroll (sticky heroes that push the next section) are still centred when it stops.
+        stop: {"selector":".slider","align":"center","watch":"slides"|"hold"|"hscroll", ...options of that step,
+               "steps":[ ...any steps (tap, drag, hold) run at the stop ]}
+    {"do":"slides","selector":".hero-frame","slides":".hero-slide","min_s":0.8,"max_s":8,"settle":0.35,
+        "drive":"auto","every":1.4}
+        records until every slide (unique by image/text, clones ignored) has been at least 60 % visible on top,
+        then waits "settle" s of no motion. If nothing moved for "every" s it presses next (Swiper/Slick/Flickity
+        API, a next button, or the next dot/tab) — so sliders without autoplay are shown too.
+        Without "slides" the slide elements are guessed (known slider classes, else same-width children).
+    {"do":"hscroll","selector":".row","to":"end","px_s":860}     native horizontal scroller (overflow-x) to its end
+    {"do":"scroll_to","selector":"#id","align":"center","px_s":1250}   single glide by speed instead of "s"
+
+  draft a plan:  python -I tour_plan.py <url> --out plan.json [--viewport 1920x1080 | --mobile --viewport 390x844
+                 --dpr 3] [--speed 3] [--before footer]
+        scans the page (slider roots and slide selectors, overflow-x rails, footer/contact/visit) and writes a
+        tour plan: hero slider first, one tour with a stop per slider/rail, ending above the footer/contact.
+        Add taps for click-only features (date picking, room options, tabs) as "steps" of a stop, hide_css for
+        showroom notes, swap_files for faces, then record.
+
+  good numbers (1920x1080, 60 fps): speed 3, px_s 1150-1300 (= 1.1-1.2 screen heights per second, ~21 px/frame),
+  ramp 0.5, slides every 0.8-1.6, end above the footer/contact. Length comes out 15-30 s for a whole page.
+  Example: plan_sosol_tour.json (pension-1: 3 hero photos, room card rail, room option tap, two dates tapped).
+  Example: plan_maek2_tour.json (maekjeok/2: mural rub at 1x with the pointer, then "speed" 3 and one glide to
+           just above #visit; its log_js 4th value counts clip-hidden photos still hidden in view — keep it 0).
+  Check the contact sheet for blank boxes where a photo should be (see io_assist) before publishing.
+
 Children's faces and customer contacts (portfolio videos are public)
 -------------------------------------------------------------------
   Blur at the image source, not on the video: download the site's photos, blur the faces, and let the
