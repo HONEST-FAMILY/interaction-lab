@@ -1,0 +1,21 @@
+<!doctype html><meta charset=utf-8><title>마지막 장</title><link rel=stylesheet href=kit.css>
+<body style="width:1080px"><h2 id=h></h2><svg class=a id=s1></svg><div id=tag style="left:62px;top:372px"></div><svg class=a id=s2></svg>
+<!-- 주인공이 기뻐하는 모습이나 완성된 실제 화면. 오른쪽 아래. -->
+<div class=a id=hero style="left:610px;top:820px;width:440px;height:560px;transform-origin:50% 100%"><div class=a style="inset:0;border-radius:60px;background:#0002"></div></div>
+<p id=ask style="top:880px;font-size:45px;font-weight:700;line-height:1.42;color:var(--ink)"></p><p id=link style="top:1138px;font-size:35px"></p>
+<script src=config.js></script><script src=kit.js></script>
+<script>
+const $ = i => document.getElementById(i), { TAU } = K, T = 8
+document.body.style.background = C.colors[0]; $('h').innerHTML = C.finalTitle.join('<br>'); $('ask').innerHTML = C.ask.join('<br>'); $('link').innerHTML = C.link.join('<br>')
+const tag = K.tag($('tag'), { w: 956, h: 420, mode: 'reel', foot: C.period }), line = K.string($('s1'), $('s2'), C.paper, 8), end = tag.end(.9)
+window.T = T
+window.seek = t => {
+  tag.roll(t, .9)
+  const e = t - end, k = e > 0 ? Math.exp(-3.2 * e) * Math.sin(e * 15) : 0, w = Math.sin(TAU * t / 4)
+  $('tag').style.transform = `rotate(${-3 + .7 * w + 2.2 * k}deg) scale(${1 + .035 * Math.max(0, k)})`
+  const hop = e > 0 && e < 1.5 ? Math.abs(Math.sin(Math.PI * e / .5)) * Math.exp(-1.1 * e) : 0
+  $('hero').style.transform = `translateY(${-64 * hop}px) rotate(${1.2 * w}deg) scale(${1 + .02 * hop},${1 - .02 * hop + .006 * Math.sin(TAU * t / 2)})`
+  line([-20, 396], [-20, 340], [160, 582], 1.2)
+}
+seek(0)
+</script>

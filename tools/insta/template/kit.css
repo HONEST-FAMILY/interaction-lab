@@ -1,0 +1,19 @@
+@font-face{font-family:P;src:url(a/Pretendard.woff2);font-weight:100 900}
+*{margin:0;box-sizing:border-box}
+body{font-family:P;letter-spacing:-.04em;word-break:keep-all;color:var(--ink);position:relative;height:1350px;overflow:hidden}
+.c{position:absolute;top:0;width:1080px;height:1350px}
+.a{position:absolute}
+h1,h2{position:absolute;left:68px;font-weight:800;letter-spacing:-.065em;white-space:nowrap}
+h1{top:66px;font-size:113px;line-height:1.08}
+h2{top:74px;font-size:96px;line-height:1.12}
+p{position:absolute;left:70px;top:314px;font-size:41px;line-height:1.46;font-weight:600;color:var(--soft);white-space:nowrap}
+.ph{position:absolute;background:#2a1a11;border-radius:74px;padding:13px;box-shadow:inset 0 0 0 2px #6b5040,0 6px 10px rgba(40,22,14,.16),0 40px 60px -8px rgba(40,22,14,.34)}
+.ph>div{border-radius:62px;overflow:hidden}
+.pc{position:absolute;background:#241a15;border-radius:30px;padding:13px;box-shadow:inset 0 0 0 2px #5d4a40,0 6px 10px rgba(40,22,14,.16),0 40px 60px -8px rgba(40,22,14,.34)}
+.pc>div{border-radius:18px;overflow:hidden}
+.ph img,.pc img{display:block;width:100%}
+.sh{filter:drop-shadow(0 4px 4px rgba(40,22,14,.16)) drop-shadow(0 26px 30px rgba(40,22,14,.28))}
+.t{position:absolute;white-space:nowrap;text-align:center;letter-spacing:-.025em}
+.ch{display:inline-block}
+.r{display:inline-block;height:1.2em;overflow:hidden;vertical-align:top;width:.62em;text-align:center;-webkit-mask:linear-gradient(transparent,#000 16%,#000 84%,transparent);mask:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
+.r i{display:block;font-style:normal;height:1.2em;line-height:1.2}

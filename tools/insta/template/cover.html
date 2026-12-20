@@ -1,0 +1,28 @@
+<!doctype html><meta charset=utf-8><title>첫 장</title><link rel=stylesheet href=kit.css>
+<body style="width:1080px"><h1 id=h></h1><p id=sub style="top:330px;font-size:44px"></p>
+
+<!-- 주인공: 이 프로젝트에 실제로 있는 그림이나 화면 하나. 화면 아래 3분의 2를 채우고 밖으로 조금 잘리게 크게. -->
+<div class=a id=hero style="left:72px;top:430px;width:1000px;height:1000px;transform-origin:50% 100%">
+  <div class=a style="inset:0;border-radius:90px;background:#0002;display:grid;place-items:center;font-size:60px;font-weight:800">주인공 그림 자리</div>
+</div>
+
+<svg class=a id=s1></svg><div id=tag style="left:41px;top:1033px"></div><svg class=a id=s2></svg>
+<script src=config.js></script><script src=kit.js></script>
+<script>
+const $ = i => document.getElementById(i), { TAU } = K, T = 6
+document.body.style.background = C.colors[0]; $('h').innerHTML = C.title.join('<br>'); $('h').style.fontSize = (C.titleSize || 113) + 'px'; $('sub').textContent = C.sub
+const tag = K.tag($('tag'), { w: 500, h: 254, mode: 'ask', foot: '가격은 마지막 장에' }), line = K.string($('s1'), $('s2'))
+window.T = T
+// 0초와 6초 그림이 같아야 끊기지 않고 돈다. 모든 움직임은 주기가 6초의 약수이거나 K.hold 로 돌아온다.
+window.seek = t => {
+  t %= T
+  const look = K.hold(t, .35, 1.1, 4, 4.8)                  // 주인공이 가격표를 들여다보는 동안 1
+  $('hero').style.transform = `translateX(${-16 * look}px) rotate(${-2.6 * look}deg) scale(${1 + .035 * look + .004 * Math.sin(TAU * t / 3)})`
+  const w = Math.sin(TAU * t / 2), hole = [92 + 9 * w, 1160 - Math.abs(w) * 4]
+  $('tag').style.transform = `translate(${hole[0] - 92}px,${hole[1] - 1160}px) rotate(${5 + 3.6 * Math.sin(TAU * t / 2 - .6)}deg) scale(.95)`
+  line([190 - 14 * look, 840], [212 - 14 * look, 850], hole)  // 줄이 걸린 자리. 주인공의 실제 모서리에 맞춘다
+  tag.hop(t, 1.35)
+  // 여기에 이 주인공만 할 수 있는 움직임 하나를 더한다 (본보기: 눈이 가격표를 보고, 깜빡인다)
+}
+seek(0)
+</script>
